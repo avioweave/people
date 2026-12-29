@@ -1,3 +1,5 @@
+<a href="https://avioweave.github.io/"><img src="https://avioweave.github.io/brand/avioweave-icon-rounded.svg" width="32" height="32" alt="AvioWeave" align="left"></a>
+
 # AvioWeave People
 
 AvioWeave People. Part of the AvioWeave family of browser-based flight simulator projects. AvioWeave is a collection
