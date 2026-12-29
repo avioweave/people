@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>AvioWeave People render page</title>
+<style>html,body{margin:0;background:#1b3a52;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head><body>
+<script type="module">
+// Render page for README images and visual checks (build/readme-images.mjs drives it through window.R).
+// The same lights, floor and background as the demo; the camera frames whatever is shown to fill the image.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { loadAcademyAlien, loadHuman, makeCrowd, HUMAN_PRESETS, randomLook, VERSION } from '../src/index.js';
+const q = new URLSearchParams(location.search);
+let W = +(q.get('w') || 720), H = +(q.get('h') || 960);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1b3a52');
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.9;
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-1.2, 2.4, 2.5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, far: 30 });
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(1.5, 1, 1); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xcfe4ff, 1.1); rim.position.set(0.6, 2.0, -2.6); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 96), new THREE.MeshStandardMaterial({ color: '#2b5576', roughness: 0.9 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(2.38, 2.42, 96), new THREE.MeshBasicMaterial({ color: '#ff9a11' }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.001; scene.add(ring);
+const camera = new THREE.PerspectiveCamera(28, W / H, 0.05, 80);
+let shown = null;
+const cache = {};
+function clear() { if (shown) shown.removeFromParent(); shown = null; }
+function put(obj) { clear(); obj.traverse((o) => { if (o.isMesh) { o.castShadow = true; } }); scene.add(obj); shown = obj; }
+/** Frame the shown object: yaw (deg) around it, pitch (deg) down, margin around its box. */
+function frame({ yaw = 22, pitch = 6, margin = 1.12, target } = {}) {
+  shown.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(shown, true);
+  const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const vfov = THREE.MathUtils.degToRad(camera.fov), aspect = W / H;
+  const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspect);
+  const dist = Math.max((size.y * margin / 2) / Math.tan(vfov / 2), (Math.max(size.x, size.z) * margin / 2) / Math.tan(hfov / 2)) + size.z / 2;
+  const y = THREE.MathUtils.degToRad(yaw), p = THREE.MathUtils.degToRad(pitch);
+  const t = target || c;
+  camera.position.set(t.x + Math.sin(y) * Math.cos(p) * dist, t.y + Math.sin(p) * dist, t.z + Math.cos(y) * Math.cos(p) * dist);
+  camera.lookAt(t); camera.updateProjectionMatrix();
+  const r = Math.max(2.4, Math.hypot(size.x, size.z) / 2 + 0.6);
+  floor.scale.setScalar(r / 2.4); ring.scale.setScalar(r / 2.4);
+}
+const human = (lod) => (cache['h' + lod] ||= loadHuman({ lod }));
+window.R = {
+  VERSION,
+  async alien({ lod = 'high', clip = 'idle', t = 1.2, shapes = {} } = {}) {
+    const a = await (cache['a' + lod] ||= loadAcademyAlien({ lod }));
+    a.autoBlink = false; a.resetShapes(); a.setShapes(shapes); a.play(clip);
+    for (let i = 0; i < Math.round(t * 60); i++) a.update(1 / 60);
+    put(a.root); return { meshes: a.meshes.length };
+  },
+  async human({ lod = 'high', look, preset, seed, outfit } = {}) {
+    const h = await human(lod);
+    h.fromJSON(look || (seed !== undefined ? randomLook(seed) : HUMAN_PRESETS[preset || 'pilot']));
+    if (outfit) h.setOutfit(outfit);
+    h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0);
+    put(h.root); return { stats: h.stats(), look: h.toJSON() };
+  },
+  async crowd(opts) {
+    const c = await makeCrowd(opts);
+    put(c.root); return { stats: c.stats, looks: c.looks.map((l) => l.seed) };
+  },
+  /** Point the camera from `from` at `at` with a field of view (close-ups for checks). */
+  look(at, from, fov = 20) { camera.fov = fov; camera.position.set(...from); camera.lookAt(new THREE.Vector3(...at)); camera.updateProjectionMatrix(); renderer.render(scene, camera); camera.fov = 28; },
+  size(w, h) { W = w; H = h; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); },
+  frame, render() { renderer.render(scene, camera); return true; },
+  info() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }; },
+};
+window.ready = true;
+</script>
+</body></html>

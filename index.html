@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AvioWeave People: Saucer Academy alien</title>
-<meta name="description" content="AvioWeave People: the Saucer Academy alien, a rigged three.js cartoon character with ARKit face shapes, spring antennae and hand-keyed clips.">
+<title>AvioWeave People: alien, pilot, worker and random people</title>
+<meta name="description" content="AvioWeave People: three.js characters. The rigged Saucer Academy alien, and customizable humans (Pilot, Worker, random people from a seed) on one shared body with interchangeable clothing.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="AvioWeave People: Saucer Academy alien">
-<meta property="og:description" content="From browser to cockpit: a rigged three.js cartoon pilot for the AvioWeave family.">
+<meta property="og:title" content="AvioWeave People">
+<meta property="og:description" content="From browser to cockpit: a rigged cartoon alien plus customizable pilots, workers and crowds for three.js.">
 <meta property="og:url" content="https://lewismoten.github.io/avioweave-people/">
 <meta property="og:image" content="https://lewismoten.github.io/avioweave-people/docs/social-preview.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="AvioWeave People: From browser to cockpit. The alien waving between a pilot and a ground-crew worker.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="AvioWeave People: Saucer Academy alien">
+<meta name="twitter:title" content="AvioWeave People">
 <meta name="twitter:image" content="https://lewismoten.github.io/avioweave-people/docs/social-preview.jpg">
 <meta name="twitter:image:alt" content="AvioWeave People: From browser to cockpit. The alien waving between a pilot and a ground-crew worker.">
 <link rel="stylesheet" href="demo/style.css">
@@ -24,40 +24,71 @@
 <main id="app">
   <section id="view"><canvas id="c"></canvas>
     <div id="hint">Drag to orbit, Shift-drag or right-drag to pan, scroll to zoom, double-click to reset.</div>
-    <div id="status">Loading the alien…</div>
+    <div id="status">Loading…</div>
   </section>
   <aside id="side">
-    <h1>Saucer Academy alien <small id="ver"></small></h1>
-    <p class="fun"><b>Made-up fun:</b> a friendly cartoon alien who flies the academy's saucer. Not a real species, not a real
-      person, and not anyone's likeness.</p>
-    <fieldset><legend>Animation</legend>
-      <div id="clips" class="btns"></div>
-      <label><input type="checkbox" id="walkabout" checked> Walk around the floor while walking</label>
-    </fieldset>
-    <fieldset><legend>Antenna jiggle</legend>
-      <label><input type="checkbox" id="jig-on" checked> Springs on</label>
-      <div id="jiggle"></div>
-      <div class="btns"><button id="boing">Boing!</button><button id="jig-reset">Lively (default)</button></div>
-      <div id="tips" class="mono"></div>
-    </fieldset>
-    <fieldset><legend>Face</legend>
-      <div class="btns"><button data-tab="expr" class="tab on">Expressions</button><button data-tab="speech" class="tab">Speech</button><button data-tab="arkit" class="tab">ARKit 52</button></div>
-      <label><input type="checkbox" id="autodemo"> Auto demo (cycles faces and speech)</label>
-      <label><input type="checkbox" id="autoblink" checked> Blink by itself</label>
-      <label><input type="checkbox" id="lookcam"> Eyes follow the camera</label>
-      <div id="sliders"></div>
-      <div class="btns"><button id="face-reset">Neutral face</button></div>
-    </fieldset>
-    <fieldset><legend>Colours and outfit</legend>
-      <div id="colors"></div>
-      <label>Blush strength <input type="range" id="blush-s" min="0" max="1" step="0.01" value="0.85"></label>
-      <label><input type="checkbox" id="outfit" checked> Flight suit on</label>
-      <div class="btns"><button id="col-reset">Academy colours</button></div>
-    </fieldset>
-    <fieldset><legend>Detail</legend>
-      <div class="btns" id="lods"></div>
-    </fieldset>
-    <p class="small">Part of <a href="https://github.com/lewismoten/avioweave-people">AvioWeave People</a>. Load it in your own
+    <h1>AvioWeave People <small id="ver"></small></h1>
+    <div class="btns" id="who">
+      <button data-who="alien">Alien</button><button data-who="pilot">Pilot</button><button data-who="worker">Worker</button><button data-who="random">Random</button>
+    </div>
+    <div class="row seed"><label for="seed">Seed</label><input id="seed" type="text" spellcheck="false" autocomplete="off"><button id="seed-go" title="Make the person for this seed">Go</button><button id="rand">Randomize</button></div>
+    <div class="row"><span>Detail</span><div class="btns" id="lods"></div><button id="copy-link" title="Copy a link to this person">Copy link</button></div>
+
+    <div id="human-ui" hidden>
+      <p class="fun"><b>Posed, not rigged yet.</b> Every human is one shared body: the sliders reshape it, and every clothing item fits every body.</p>
+      <div class="btns tabs"><button data-htab="body" class="htab on">Body</button><button data-htab="face" class="htab">Face</button><button data-htab="clothing" class="htab">Clothing</button><button data-htab="colors" class="htab">Colors</button></div>
+      <div id="hpanel">
+        <div data-hpane="body">
+          <div id="h-derived"></div>
+          <h3>Body</h3><div id="h-body"></div>
+          <h3>Pose and expression</h3><div id="h-pose"></div>
+        </div>
+        <div data-hpane="face" hidden>
+          <input id="face-find" type="search" placeholder="Find a face slider…">
+          <div id="h-face"></div>
+        </div>
+        <div data-hpane="clothing" hidden>
+          <div id="h-outfit"></div>
+          <h3>Hair</h3><div id="h-hair"></div>
+        </div>
+        <div data-hpane="colors" hidden>
+          <h3>Skin tone</h3><div id="h-skin"></div>
+          <h3>Eyes</h3><div id="h-eyes"></div>
+          <h3>Hair</h3><div id="h-haircol"></div>
+        </div>
+      </div>
+      <div class="btns"><button id="h-reset">Reset to preset</button><button id="h-copy">Copy look (JSON)</button><label class="inline"><input type="checkbox" id="h-look"> Eyes follow the camera</label></div>
+    </div>
+
+    <div id="alien-ui" hidden>
+      <p class="fun"><b>Made-up fun:</b> a friendly cartoon alien who flies the academy's saucer. Not a real species, not a real
+        person, and not anyone's likeness.</p>
+      <fieldset><legend>Animation</legend>
+        <div id="clips" class="btns"></div>
+        <label><input type="checkbox" id="walkabout" checked> Walk around the floor while walking</label>
+      </fieldset>
+      <fieldset><legend>Antenna jiggle</legend>
+        <label><input type="checkbox" id="jig-on" checked> Springs on</label>
+        <div id="jiggle"></div>
+        <div class="btns"><button id="boing">Boing!</button><button id="jig-reset">Lively (default)</button></div>
+        <div id="tips" class="mono"></div>
+      </fieldset>
+      <fieldset><legend>Face</legend>
+        <div class="btns"><button data-tab="expr" class="tab on">Expressions</button><button data-tab="speech" class="tab">Speech</button><button data-tab="arkit" class="tab">ARKit 52</button></div>
+        <label><input type="checkbox" id="autodemo"> Auto demo (cycles faces and speech)</label>
+        <label><input type="checkbox" id="autoblink" checked> Blink by itself</label>
+        <label><input type="checkbox" id="lookcam"> Eyes follow the camera</label>
+        <div id="sliders"></div>
+        <div class="btns"><button id="face-reset">Neutral face</button></div>
+      </fieldset>
+      <fieldset><legend>Colors and outfit</legend>
+        <div id="colors"></div>
+        <label>Blush strength <input type="range" id="blush-s" min="0" max="1" step="0.01" value="0.85"></label>
+        <label><input type="checkbox" id="outfit" checked> Flight suit on</label>
+        <div class="btns"><button id="col-reset">Academy colors</button></div>
+      </fieldset>
+    </div>
+    <p class="small">Part of <a href="https://github.com/lewismoten/avioweave-people">AvioWeave People</a>. Use them in your own
       three.js app: see the README.</p>
   </aside>
 </main>

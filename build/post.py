@@ -7,7 +7,7 @@ usage: python3 build/post.py in.glb out.glb [--lod high|medium|low]
 - suit sheen toned down (white sheen read as grey-blue fabric in three.js), catchlights unlit
 - VRMC_springBone: antennae (3 stalk joints + ball tip, lively, each side a little different) and ears (subtle)
 - anchor nodes: seat (sit contact under the hips), handSocket_L/R (palm centre), headTop, lookTarget
-- asset.extras.academyAlien: bone map, shape-key groups, anchors, colours, spring settings
+- asset.extras.academyAlien: bone map, shape-key groups, anchors, colors, spring settings
 """
 import sys, os, json, struct, io
 import numpy as np

@@ -1,5 +1,5 @@
 // Render proof stills through demo/proof.html in real-GPU Chromium.
-// usage: NODE_PATH=/home/ai/dev/anywhere-store/node_modules node test/shots.mjs <baseUrl> <jobs.json>
+// usage: NODE_PATH=<node_modules with playwright> node test/shots.mjs <baseUrl> <jobs.json>
 // jobs.json: [{ "q": "glb=...&view=front", "out": "path.png", "w": 1024, "h": 1536 }]
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';

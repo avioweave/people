@@ -530,7 +530,7 @@
     "SA_Boot",
     "SA_Sole"
    ],
-   "blush": "alpha of the SA_SkinFace base-colour texture"
+   "blush": "alpha of the SA_SkinFace base-color texture"
   }
  },
  "outfit": {

@@ -1,6 +1,6 @@
 // Browser check of the demo (real-GPU Chromium): GLB loads, every clip plays, sliders change morphs, springs move
 // the antenna tips during a walk, no console errors. Also writes the walk/stop frame strip and tip-lag numbers.
-// usage: NODE_PATH=/home/ai/dev/anywhere-store/node_modules node test/browser.mjs <url> <outDir>
+// usage: NODE_PATH=<node_modules with playwright> node test/browser.mjs <url> <outDir>
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -14,8 +14,8 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 const fail = [];
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) fail.push(msg); };
-await page.goto(url + (url.includes('?') ? '&' : '?') + 'noloop=1');
-await page.waitForFunction(() => window.demo?.ready, null, { timeout: 90000 });
+await page.goto(url + (url.includes('?') ? '&' : '?') + 'noloop=1#alien');   // 0.2.0: the demo opens on the Pilot
+await page.waitForFunction(() => window.demo?.ready && window.demo.alien, null, { timeout: 300000 });
 const info = await page.evaluate(() => {
   const d = window.demo; d.stop();
   const c = d.char;

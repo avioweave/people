@@ -7,7 +7,7 @@ y 1331 px) and from Astra 6.3's base mesh, which Lewis chose as the starting poi
 
 - Chibi, about 2.5 heads tall: head top 0.914 m, antenna balls to 1.02 m; round head 0.49 m wide.
 - Mint/lime soft skin (#9ee18b), lighter yellow-green inner ears, rosy cheek blush (blush is the alpha of the face
-  texture so it can be recoloured).
+  texture so it can be recolored).
 - Two antennae: curved stalks with ball tips, leaning out from the top of the head.
 - Big glossy dark-blue eyes with large white catchlights, black lash line, thin dark arched brows.
 - Pointed, elf-like ears that sweep out and slightly back.
