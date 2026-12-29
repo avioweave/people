@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>academy-alien proof render</title>
+<style>html,body{margin:0;background:#d6d9e0;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head><body>
+<script type="module">
+// Proof renders: orthographic cameras framed like Lewis's reference sheets (same pixel size and scale).
+// ?glb=<url>&view=front|side|back|headfront|headside|headback|face&w=&h=&morph=name:val,name:val&clip=<name>&t=<sec>&bg=hex
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1024), H = +(q.get('h') || 1536);
+const view = q.get('view') || 'front';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1); renderer.setSize(W, H);
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(q.get('bg') ? '#' + q.get('bg') : '#d6d9e0');
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.9;
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-1.2, 2.2, 2.5); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(1.5, 1, 1); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(0, 2, -2.5); scene.add(rim);
+// framing: full body = the A-pose sheets (ground at 1331 px, head top at 285 px of 1536);
+// head = the head sheets (head top at 295 px, head width 820 px of 1254)
+const HEAD_TOP = +(q.get('headtop') || 0.914), HEAD_W = +(q.get('headw') || 0.492);
+let cam;
+if (q.get('span')) {
+  const span = +q.get('span'), w = span, h = span * H / W;
+  cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 20);
+  cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || 0.7), 0);
+} else if (view.startsWith('head') || view === 'face') {
+  const ppm = 820 / HEAD_W, w = W / ppm, h = H / ppm, cy = HEAD_TOP - (H / 2 - 295 * H / 1254) / ppm;
+  cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 20);
+  cam.position.set(0, cy, 0);
+} else {
+  const ppm = (1331 - 285) * (H / 1536) / HEAD_TOP, w = W / ppm, h = H / ppm, cy = (1331 * H / 1536 - H / 2) / ppm;
+  cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 20);
+  cam.position.set(0, cy, 0);
+}
+// side: camera on the character's left (+x), so the nose points to the image's left as on the sheets
+const dir = view.endsWith('side') ? new THREE.Vector3(1, 0, 0) : view.endsWith('back') ? new THREE.Vector3(0, 0, -1) : view.endsWith('34') ? new THREE.Vector3(0.6, 0, 0.8) : new THREE.Vector3(0, 0, 1);
+cam.position.add(dir.clone().multiplyScalar(5));
+cam.lookAt(cam.position.clone().sub(dir));
+const gltf = await new GLTFLoader().loadAsync(q.get('glb'));
+const root = gltf.scene; scene.add(root);
+window.gltf = gltf;
+const morphs = (q.get('morph') || '').split(',').filter(Boolean).map((s) => s.split(':'));
+root.traverse((o) => {
+  if (o.isMesh && o.morphTargetDictionary) for (const [n, v] of morphs) { const i = o.morphTargetDictionary[n]; if (i !== undefined) o.morphTargetInfluences[i] = +v; }
+  if (o.isMesh && o.material && o.material.transparent) o.renderOrder = o.name.includes('High') ? 3 : 2;
+  if (o.isMesh && q.get('hide') && (q.get('hide').split(',').includes(o.name) || q.get('hide').split(',').includes(o.parent?.name))) o.visible = false;
+});
+if (q.get('clip')) {
+  const mixer = new THREE.AnimationMixer(root);
+  const clip = gltf.animations.find((a) => a.name === q.get('clip'));
+  if (clip) { mixer.clipAction(clip).play(); mixer.setTime(+(q.get('t') || 0)); }
+}
+renderer.render(scene, cam);
+window.ready = true;
+</script></body></html>

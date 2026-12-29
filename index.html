@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AvioWeave People: Saucer Academy alien</title>
+<link rel="stylesheet" href="demo/style.css">
+<script type="importmap">{ "imports": { "three": "./demo/vendor/three/three.module.js", "three/addons/": "./demo/vendor/three/addons/" } }</script>
+</head>
+<body>
+<main id="app">
+  <section id="view"><canvas id="c"></canvas>
+    <div id="hint">Drag to orbit, Shift-drag or right-drag to pan, scroll to zoom, double-click to reset.</div>
+    <div id="status">Loading the alien…</div>
+  </section>
+  <aside id="side">
+    <h1>Saucer Academy alien <small id="ver"></small></h1>
+    <p class="fun"><b>Made-up fun:</b> a friendly cartoon alien who flies the academy's saucer. Not a real species, not a real
+      person, and not anyone's likeness.</p>
+    <fieldset><legend>Animation</legend>
+      <div id="clips" class="btns"></div>
+      <label><input type="checkbox" id="walkabout" checked> Walk around the floor while walking</label>
+    </fieldset>
+    <fieldset><legend>Antenna jiggle</legend>
+      <label><input type="checkbox" id="jig-on" checked> Springs on</label>
+      <div id="jiggle"></div>
+      <div class="btns"><button id="boing">Boing!</button><button id="jig-reset">Lively (default)</button></div>
+      <div id="tips" class="mono"></div>
+    </fieldset>
+    <fieldset><legend>Face</legend>
+      <div class="btns"><button data-tab="expr" class="tab on">Expressions</button><button data-tab="speech" class="tab">Speech</button><button data-tab="arkit" class="tab">ARKit 52</button></div>
+      <label><input type="checkbox" id="autodemo"> Auto demo (cycles faces and speech)</label>
+      <label><input type="checkbox" id="autoblink" checked> Blink by itself</label>
+      <label><input type="checkbox" id="lookcam"> Eyes follow the camera</label>
+      <div id="sliders"></div>
+      <div class="btns"><button id="face-reset">Neutral face</button></div>
+    </fieldset>
+    <fieldset><legend>Colours and outfit</legend>
+      <div id="colors"></div>
+      <label>Blush strength <input type="range" id="blush-s" min="0" max="1" step="0.01" value="0.85"></label>
+      <label><input type="checkbox" id="outfit" checked> Flight suit on</label>
+      <div class="btns"><button id="col-reset">Academy colours</button></div>
+    </fieldset>
+    <fieldset><legend>Detail</legend>
+      <div class="btns" id="lods"></div>
+    </fieldset>
+    <p class="small">Part of <a href="https://github.com/lewismoten/avioweave-people">AvioWeave People</a>. Load it in your own
+      three.js app: see the README.</p>
+  </aside>
+</main>
+<script type="module" src="demo/main.js"></script>
+</body>
+</html>

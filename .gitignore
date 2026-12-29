@@ -1,0 +1,7 @@
+# Lewis's reference sheets and proof sheets that contain them stay private (never in the public repo)
+refs/
+# build intermediates (Astra-derived blends, raw exports, renders)
+.tmp/
+node_modules/
+*.log
+*.blend1

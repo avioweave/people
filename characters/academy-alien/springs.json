@@ -1,0 +1,216 @@
+{
+ "note": "VRMC_springBone settings written into the GLB by build/post.py. Antennae are a personality feature: lively, each side tuned a little differently so they never swing as a mirrored pair. Ears are subtle.",
+ "colliders": [
+  [
+   "head",
+   [
+    0.0,
+    0.69,
+    0.0
+   ],
+   0.19
+  ]
+ ],
+ "springs": [
+  {
+   "name": "antenna_L",
+   "joints": [
+    "antenna_L_1",
+    "antenna_L_2",
+    "antenna_L_3",
+    "antenna_L_tip",
+    "antenna_L_end"
+   ],
+   "settings": [
+    {
+     "hitRadius": 0.014,
+     "stiffness": 1.782,
+     "gravityPower": 0.021,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.14
+    },
+    {
+     "hitRadius": 0.013,
+     "stiffness": 1.38,
+     "gravityPower": 0.028,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.13
+    },
+    {
+     "hitRadius": 0.012,
+     "stiffness": 1.092,
+     "gravityPower": 0.042,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.12
+    },
+    {
+     "hitRadius": 0.036,
+     "stiffness": 0.92,
+     "gravityPower": 0.077,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.11
+    },
+    {
+     "hitRadius": 0.03,
+     "stiffness": 0.92,
+     "gravityPower": 0.077,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.11
+    }
+   ]
+  },
+  {
+   "name": "antenna_R",
+   "joints": [
+    "antenna_R_1",
+    "antenna_R_2",
+    "antenna_R_3",
+    "antenna_R_tip",
+    "antenna_R_end"
+   ],
+   "settings": [
+    {
+     "hitRadius": 0.014,
+     "stiffness": 1.587,
+     "gravityPower": 0.021,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.12
+    },
+    {
+     "hitRadius": 0.013,
+     "stiffness": 1.23,
+     "gravityPower": 0.028,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.115
+    },
+    {
+     "hitRadius": 0.012,
+     "stiffness": 0.977,
+     "gravityPower": 0.045,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.105
+    },
+    {
+     "hitRadius": 0.036,
+     "stiffness": 0.828,
+     "gravityPower": 0.084,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.1
+    },
+    {
+     "hitRadius": 0.03,
+     "stiffness": 0.828,
+     "gravityPower": 0.084,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.1
+    }
+   ]
+  },
+  {
+   "name": "ear_L",
+   "joints": [
+    "ear_L",
+    "ear_L_tip",
+    "ear_L_end"
+   ],
+   "settings": [
+    {
+     "hitRadius": 0.01,
+     "stiffness": 4.0,
+     "gravityPower": 0.0,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.55
+    },
+    {
+     "hitRadius": 0.01,
+     "stiffness": 3.2,
+     "gravityPower": 0.02,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.5
+    }
+   ],
+   "noColliders": true
+  },
+  {
+   "name": "ear_R",
+   "joints": [
+    "ear_R",
+    "ear_R_tip",
+    "ear_R_end"
+   ],
+   "settings": [
+    {
+     "hitRadius": 0.01,
+     "stiffness": 4.0,
+     "gravityPower": 0.0,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.55
+    },
+    {
+     "hitRadius": 0.01,
+     "stiffness": 3.2,
+     "gravityPower": 0.02,
+     "gravityDir": [
+      0,
+      -1,
+      0
+     ],
+     "dragForce": 0.5
+    }
+   ],
+   "noColliders": true
+  }
+ ]
+}

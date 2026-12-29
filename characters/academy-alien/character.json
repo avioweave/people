@@ -1,0 +1,611 @@
+{
+ "$schema": "avioweave-people/character@1",
+ "id": "academy-alien",
+ "name": "Saucer Academy alien",
+ "note": "Made-up fun: a friendly cartoon alien pilot for the Ground School saucer courses. Not a real species or person.",
+ "units": "metres, glTF axes (+Y up, +Z forward = the character faces +Z, +X = the character's left)",
+ "heightM": 1.023,
+ "headTopM": 0.914,
+ "restPose": "A-pose, neutral closed mouth",
+ "lods": {
+  "high": {
+   "file": "dist/academy-alien.glb",
+   "bytes": 5161596,
+   "triangles": 74363,
+   "sha256": "1fbf899d9591cf1b77d4d4128a5e9396da7ff43951332e0d6ad1f211db2bfc39"
+  },
+  "medium": {
+   "file": "dist/academy-alien-medium.glb",
+   "bytes": 3286088,
+   "triangles": 45903,
+   "sha256": "47f52ff5341bde35de2a0f6189bb30dca890c00eb261fd881948e6a804500c08"
+  },
+  "low": {
+   "file": "dist/academy-alien-low.glb",
+   "bytes": 2498044,
+   "triangles": 28967,
+   "sha256": "6698e0a02f095f4e4679ac3c33680efa5cf738eab770bf2a40ee7dfab8853060"
+  }
+ },
+ "skeleton": {
+  "standard": "VRM 1.0 humanoid names (bones named exactly as the VRM humanoid keys)",
+  "maxInfluences": 4,
+  "fingers": "thumb + 3 fingers per hand (index, middle, little); no ring finger, no distal bones (two segments per finger)",
+  "boneCount": 56,
+  "humanoid": [
+   "chest",
+   "head",
+   "hips",
+   "jaw",
+   "leftEye",
+   "leftFoot",
+   "leftHand",
+   "leftIndexIntermediate",
+   "leftIndexProximal",
+   "leftLittleIntermediate",
+   "leftLittleProximal",
+   "leftLowerArm",
+   "leftLowerLeg",
+   "leftMiddleIntermediate",
+   "leftMiddleProximal",
+   "leftShoulder",
+   "leftThumbMetacarpal",
+   "leftThumbProximal",
+   "leftToes",
+   "leftUpperArm",
+   "leftUpperLeg",
+   "neck",
+   "rightEye",
+   "rightFoot",
+   "rightHand",
+   "rightIndexIntermediate",
+   "rightIndexProximal",
+   "rightLittleIntermediate",
+   "rightLittleProximal",
+   "rightLowerArm",
+   "rightLowerLeg",
+   "rightMiddleIntermediate",
+   "rightMiddleProximal",
+   "rightShoulder",
+   "rightThumbMetacarpal",
+   "rightThumbProximal",
+   "rightToes",
+   "rightUpperArm",
+   "rightUpperLeg",
+   "spine"
+  ],
+  "extra": [
+   "antenna_L_1",
+   "antenna_L_2",
+   "antenna_L_3",
+   "antenna_L_end",
+   "antenna_L_tip",
+   "antenna_R_1",
+   "antenna_R_2",
+   "antenna_R_3",
+   "antenna_R_end",
+   "antenna_R_tip",
+   "ear_L",
+   "ear_L_end",
+   "ear_L_tip",
+   "ear_R",
+   "ear_R_end",
+   "ear_R_tip"
+  ],
+  "map": {
+   "chest": {
+    "mixamo": "mixamorig:Spine1",
+    "ue5": "spine_03",
+    "unity": "Chest",
+    "rigify": "spine_fk.002"
+   },
+   "head": {
+    "mixamo": "mixamorig:Head",
+    "ue5": "head",
+    "unity": "Head",
+    "rigify": "head"
+   },
+   "hips": {
+    "mixamo": "mixamorig:Hips",
+    "ue5": "pelvis",
+    "unity": "Hips",
+    "rigify": "torso"
+   },
+   "jaw": {
+    "mixamo": null,
+    "ue5": null,
+    "unity": "Jaw",
+    "rigify": "jaw_master"
+   },
+   "leftEye": {
+    "mixamo": "mixamorig:LeftEye",
+    "ue5": null,
+    "unity": "LeftEye",
+    "rigify": "eye.L"
+   },
+   "leftFoot": {
+    "mixamo": "mixamorig:LeftFoot",
+    "ue5": "foot_l",
+    "unity": "LeftFoot",
+    "rigify": "foot_fk.L"
+   },
+   "leftHand": {
+    "mixamo": "mixamorig:LeftHand",
+    "ue5": "hand_l",
+    "unity": "LeftHand",
+    "rigify": "hand_fk.L"
+   },
+   "leftIndexIntermediate": {
+    "mixamo": "mixamorig:LeftHandIndex2",
+    "ue5": "index_02_l",
+    "unity": "LeftIndexIntermediate",
+    "rigify": "f_index.02.L"
+   },
+   "leftIndexProximal": {
+    "mixamo": "mixamorig:LeftHandIndex1",
+    "ue5": "index_01_l",
+    "unity": "LeftIndexProximal",
+    "rigify": "f_index.01.L"
+   },
+   "leftLittleIntermediate": {
+    "mixamo": "mixamorig:LeftHandPinky2",
+    "ue5": "pinky_02_l",
+    "unity": "LeftLittleIntermediate",
+    "rigify": "f_pinky.02.L"
+   },
+   "leftLittleProximal": {
+    "mixamo": "mixamorig:LeftHandPinky1",
+    "ue5": "pinky_01_l",
+    "unity": "LeftLittleProximal",
+    "rigify": "f_pinky.01.L"
+   },
+   "leftLowerArm": {
+    "mixamo": "mixamorig:LeftForeArm",
+    "ue5": "lowerarm_l",
+    "unity": "LeftLowerArm",
+    "rigify": "forearm_fk.L"
+   },
+   "leftLowerLeg": {
+    "mixamo": "mixamorig:LeftLeg",
+    "ue5": "calf_l",
+    "unity": "LeftLowerLeg",
+    "rigify": "shin_fk.L"
+   },
+   "leftMiddleIntermediate": {
+    "mixamo": "mixamorig:LeftHandMiddle2",
+    "ue5": "middle_02_l",
+    "unity": "LeftMiddleIntermediate",
+    "rigify": "f_middle.02.L"
+   },
+   "leftMiddleProximal": {
+    "mixamo": "mixamorig:LeftHandMiddle1",
+    "ue5": "middle_01_l",
+    "unity": "LeftMiddleProximal",
+    "rigify": "f_middle.01.L"
+   },
+   "leftShoulder": {
+    "mixamo": "mixamorig:LeftShoulder",
+    "ue5": "clavicle_l",
+    "unity": "LeftShoulder",
+    "rigify": "shoulder.L"
+   },
+   "leftThumbMetacarpal": {
+    "mixamo": "mixamorig:LeftHandThumb1",
+    "ue5": "thumb_01_l",
+    "unity": "LeftThumbProximal",
+    "rigify": "thumb.01.L"
+   },
+   "leftThumbProximal": {
+    "mixamo": "mixamorig:LeftHandThumb2",
+    "ue5": "thumb_02_l",
+    "unity": "LeftThumbIntermediate",
+    "rigify": "thumb.02.L"
+   },
+   "leftToes": {
+    "mixamo": "mixamorig:LeftToeBase",
+    "ue5": "ball_l",
+    "unity": "LeftToes",
+    "rigify": "toe_fk.L"
+   },
+   "leftUpperArm": {
+    "mixamo": "mixamorig:LeftArm",
+    "ue5": "upperarm_l",
+    "unity": "LeftUpperArm",
+    "rigify": "upper_arm_fk.L"
+   },
+   "leftUpperLeg": {
+    "mixamo": "mixamorig:LeftUpLeg",
+    "ue5": "thigh_l",
+    "unity": "LeftUpperLeg",
+    "rigify": "thigh_fk.L"
+   },
+   "neck": {
+    "mixamo": "mixamorig:Neck",
+    "ue5": "neck_01",
+    "unity": "Neck",
+    "rigify": "neck"
+   },
+   "rightEye": {
+    "mixamo": "mixamorig:RightEye",
+    "ue5": null,
+    "unity": "RightEye",
+    "rigify": "eye.R"
+   },
+   "rightFoot": {
+    "mixamo": "mixamorig:RightFoot",
+    "ue5": "foot_r",
+    "unity": "RightFoot",
+    "rigify": "foot_fk.R"
+   },
+   "rightHand": {
+    "mixamo": "mixamorig:RightHand",
+    "ue5": "hand_r",
+    "unity": "RightHand",
+    "rigify": "hand_fk.R"
+   },
+   "rightIndexIntermediate": {
+    "mixamo": "mixamorig:RightHandIndex2",
+    "ue5": "index_02_r",
+    "unity": "RightIndexIntermediate",
+    "rigify": "f_index.02.R"
+   },
+   "rightIndexProximal": {
+    "mixamo": "mixamorig:RightHandIndex1",
+    "ue5": "index_01_r",
+    "unity": "RightIndexProximal",
+    "rigify": "f_index.01.R"
+   },
+   "rightLittleIntermediate": {
+    "mixamo": "mixamorig:RightHandPinky2",
+    "ue5": "pinky_02_r",
+    "unity": "RightLittleIntermediate",
+    "rigify": "f_pinky.02.R"
+   },
+   "rightLittleProximal": {
+    "mixamo": "mixamorig:RightHandPinky1",
+    "ue5": "pinky_01_r",
+    "unity": "RightLittleProximal",
+    "rigify": "f_pinky.01.R"
+   },
+   "rightLowerArm": {
+    "mixamo": "mixamorig:RightForeArm",
+    "ue5": "lowerarm_r",
+    "unity": "RightLowerArm",
+    "rigify": "forearm_fk.R"
+   },
+   "rightLowerLeg": {
+    "mixamo": "mixamorig:RightLeg",
+    "ue5": "calf_r",
+    "unity": "RightLowerLeg",
+    "rigify": "shin_fk.R"
+   },
+   "rightMiddleIntermediate": {
+    "mixamo": "mixamorig:RightHandMiddle2",
+    "ue5": "middle_02_r",
+    "unity": "RightMiddleIntermediate",
+    "rigify": "f_middle.02.R"
+   },
+   "rightMiddleProximal": {
+    "mixamo": "mixamorig:RightHandMiddle1",
+    "ue5": "middle_01_r",
+    "unity": "RightMiddleProximal",
+    "rigify": "f_middle.01.R"
+   },
+   "rightShoulder": {
+    "mixamo": "mixamorig:RightShoulder",
+    "ue5": "clavicle_r",
+    "unity": "RightShoulder",
+    "rigify": "shoulder.R"
+   },
+   "rightThumbMetacarpal": {
+    "mixamo": "mixamorig:RightHandThumb1",
+    "ue5": "thumb_01_r",
+    "unity": "RightThumbProximal",
+    "rigify": "thumb.01.R"
+   },
+   "rightThumbProximal": {
+    "mixamo": "mixamorig:RightHandThumb2",
+    "ue5": "thumb_02_r",
+    "unity": "RightThumbIntermediate",
+    "rigify": "thumb.02.R"
+   },
+   "rightToes": {
+    "mixamo": "mixamorig:RightToeBase",
+    "ue5": "ball_r",
+    "unity": "RightToes",
+    "rigify": "toe_fk.R"
+   },
+   "rightUpperArm": {
+    "mixamo": "mixamorig:RightArm",
+    "ue5": "upperarm_r",
+    "unity": "RightUpperArm",
+    "rigify": "upper_arm_fk.R"
+   },
+   "rightUpperLeg": {
+    "mixamo": "mixamorig:RightUpLeg",
+    "ue5": "thigh_r",
+    "unity": "RightUpperLeg",
+    "rigify": "thigh_fk.R"
+   },
+   "spine": {
+    "mixamo": "mixamorig:Spine",
+    "ue5": "spine_01",
+    "unity": "Spine",
+    "rigify": "spine_fk.001"
+   }
+  },
+  "missingVrmOptional": [
+   "upperChest",
+   "*Distal",
+   "*Ring*"
+  ]
+ },
+ "shapeKeys": {
+  "meshes": [
+   "Eyebrows",
+   "EyeHighlights",
+   "Eyelids",
+   "Eyes",
+   "Head",
+   "Irises",
+   "MouthCavity",
+   "Teeth",
+   "Tongue"
+  ],
+  "count": 69,
+  "arkit52": [
+   "eyeBlinkLeft",
+   "eyeLookDownLeft",
+   "eyeLookInLeft",
+   "eyeLookOutLeft",
+   "eyeLookUpLeft",
+   "eyeSquintLeft",
+   "eyeWideLeft",
+   "eyeBlinkRight",
+   "eyeLookDownRight",
+   "eyeLookInRight",
+   "eyeLookOutRight",
+   "eyeLookUpRight",
+   "eyeSquintRight",
+   "eyeWideRight",
+   "jawForward",
+   "jawLeft",
+   "jawRight",
+   "jawOpen",
+   "mouthClose",
+   "mouthFunnel",
+   "mouthPucker",
+   "mouthLeft",
+   "mouthRight",
+   "mouthSmileLeft",
+   "mouthSmileRight",
+   "mouthFrownLeft",
+   "mouthFrownRight",
+   "mouthDimpleLeft",
+   "mouthDimpleRight",
+   "mouthStretchLeft",
+   "mouthStretchRight",
+   "mouthRollLower",
+   "mouthRollUpper",
+   "mouthShrugLower",
+   "mouthShrugUpper",
+   "mouthPressLeft",
+   "mouthPressRight",
+   "mouthLowerDownLeft",
+   "mouthLowerDownRight",
+   "mouthUpperUpLeft",
+   "mouthUpperUpRight",
+   "browDownLeft",
+   "browDownRight",
+   "browInnerUp",
+   "browOuterUpLeft",
+   "browOuterUpRight",
+   "cheekPuff",
+   "cheekSquintLeft",
+   "cheekSquintRight",
+   "noseSneerLeft",
+   "noseSneerRight",
+   "tongueOut"
+  ],
+  "speech": [
+   "REST",
+   "MBP",
+   "A",
+   "E",
+   "O",
+   "OO",
+   "FV",
+   "TH",
+   "L",
+   "SSH",
+   "R",
+   "W"
+  ],
+  "expressions": [
+   "happy",
+   "surprised",
+   "curious",
+   "sad",
+   "blink"
+  ],
+  "all": [
+   "eyeBlinkLeft",
+   "eyeLookDownLeft",
+   "eyeLookInLeft",
+   "eyeLookOutLeft",
+   "eyeLookUpLeft",
+   "eyeSquintLeft",
+   "eyeWideLeft",
+   "eyeBlinkRight",
+   "eyeLookDownRight",
+   "eyeLookInRight",
+   "eyeLookOutRight",
+   "eyeLookUpRight",
+   "eyeSquintRight",
+   "eyeWideRight",
+   "jawForward",
+   "jawLeft",
+   "jawRight",
+   "jawOpen",
+   "mouthClose",
+   "mouthFunnel",
+   "mouthPucker",
+   "mouthLeft",
+   "mouthRight",
+   "mouthSmileLeft",
+   "mouthSmileRight",
+   "mouthFrownLeft",
+   "mouthFrownRight",
+   "mouthDimpleLeft",
+   "mouthDimpleRight",
+   "mouthStretchLeft",
+   "mouthStretchRight",
+   "mouthRollLower",
+   "mouthRollUpper",
+   "mouthShrugLower",
+   "mouthShrugUpper",
+   "mouthPressLeft",
+   "mouthPressRight",
+   "mouthLowerDownLeft",
+   "mouthLowerDownRight",
+   "mouthUpperUpLeft",
+   "mouthUpperUpRight",
+   "browDownLeft",
+   "browDownRight",
+   "browInnerUp",
+   "browOuterUpLeft",
+   "browOuterUpRight",
+   "cheekPuff",
+   "cheekSquintLeft",
+   "cheekSquintRight",
+   "noseSneerLeft",
+   "noseSneerRight",
+   "tongueOut",
+   "REST",
+   "MBP",
+   "A",
+   "E",
+   "O",
+   "OO",
+   "FV",
+   "TH",
+   "L",
+   "SSH",
+   "R",
+   "W",
+   "happy",
+   "surprised",
+   "curious",
+   "sad",
+   "blink"
+  ],
+  "notes": {
+   "happy": "Astra's sculpted open smile (the original reference smile) as a blend from the closed rest face",
+   "eyes": "eyeLook* shapes slide the iris on the lens; the leftEye/rightEye bones also aim the eyes (Character.lookAt)"
+  }
+ },
+ "colors": {
+  "skin": "#9ee18b",
+  "innerEar": "#c6df66",
+  "suit": "#1d2c4e",
+  "trim": "#ff9a11",
+  "boot": "#253454",
+  "blush": "#ff7c6d",
+  "materials": {
+   "skin": [
+    "SA_Skin",
+    "SA_SkinFace"
+   ],
+   "innerEar": [
+    "SA_InnerEar"
+   ],
+   "suit": [
+    "SA_Suit"
+   ],
+   "trim": [
+    "SA_Trim",
+    "SA_Gold"
+   ],
+   "boot": [
+    "SA_Boot",
+    "SA_Sole"
+   ],
+   "blush": "alpha of the SA_SkinFace base-colour texture"
+  }
+ },
+ "outfit": {
+  "pieces": [
+   "Jumpsuit",
+   "Belt",
+   "Collar",
+   "Cuffs",
+   "KneeRings",
+   "Boots",
+   "Emblem"
+  ],
+  "body": "Body (green, under the suit)",
+  "rule": "every piece is its own skinned mesh on the same skeleton; hide or swap pieces freely"
+ },
+ "anchors": {
+  "seat": "seat contact under the hips; the sit clip puts it at the model origin, so parent the root to a vehicle seatMount",
+  "handSocket_L": "left palm, for held props",
+  "handSocket_R": "right palm, for held props",
+  "headTop": "top of the head (name tags, hats)",
+  "lookTarget": "a point in front of the eyes (camera framing)"
+ },
+ "anchorNodes": [
+  "seat",
+  "handSocket_L",
+  "handSocket_R",
+  "headTop",
+  "lookTarget"
+ ],
+ "clips": {
+  "hop": {
+   "seconds": 1.2,
+   "loop": false
+  },
+  "idle": {
+   "seconds": 4.0,
+   "loop": true
+  },
+  "point": {
+   "seconds": 2.0,
+   "loop": false
+  },
+  "sit": {
+   "seconds": 3.0,
+   "loop": true
+  },
+  "talk": {
+   "seconds": 3.0,
+   "loop": true
+  },
+  "walk": {
+   "seconds": 1.0,
+   "loop": true
+  },
+  "walkStop": {
+   "seconds": 1.4,
+   "loop": false
+  },
+  "wave": {
+   "seconds": 2.4,
+   "loop": false
+  }
+ },
+ "springs": {
+  "format": "VRMC_springBone 1.0 (in the GLB)",
+  "source": "characters/academy-alien/springs.json",
+  "chains": [
+   "antenna_L",
+   "antenna_R",
+   "ear_L",
+   "ear_R"
+  ]
+ },
+ "later": [
+  "Second Life / Bento export (not in v0.1.0)",
+  "ring finger and distal bones if a pipeline needs five-finger hands"
+ ]
+}

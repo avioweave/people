@@ -1,0 +1,24 @@
+{
+  "name": "@lewismoten/avioweave-people",
+  "version": "0.1.0",
+  "description": "AvioWeave People (working name): AvioWeave's own rigged three.js characters. First: the Saucer Academy alien, a made-up cartoon pilot with a VRM-named humanoid rig, ARKit 52 + speech + expression shapes, spring antennae, hand-keyed clips and separate outfit meshes. Part of the AvioWeave family.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json",
+    "./dist/*": "./dist/*",
+    "./characters/*": "./characters/*"
+  },
+  "files": ["src/", "dist/", "characters/", "README.md", "ASSETS.md", "LICENSE"],
+  "scripts": {
+    "test:browser": "node test/browser.mjs",
+    "test:rig-studio": "node test/rig-studio.mjs"
+  },
+  "peerDependencies": { "three": ">=0.160.0" },
+  "keywords": ["avioweave", "three", "threejs", "character", "glb", "vrm", "arkit", "spring-bones", "alien"],
+  "author": "Lewis Moten <lewismoten@gmail.com>",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/lewismoten/avioweave-people.git" },
+  "homepage": "https://lewismoten.github.io/avioweave-people/"
+}
