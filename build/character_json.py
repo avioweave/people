@@ -1,5 +1,5 @@
 """Write characters/academy-alien/character.json from the built GLB (system Python).
-Bone map (VRM 1.0 -> Mixamo / UE5 / Unity / Rigify), shape-key list, colours, anchors, clips, LODs and springs.
+Bone map (VRM 1.0 -> Mixamo / UE5 / Unity / Rigify), shape-key list, colors, anchors, clips, LODs and springs.
 usage: python3 build/character_json.py
 """
 import json, os, sys, hashlib
@@ -74,7 +74,7 @@ doc = {
     },
     "colors": {"skin": "#9ee18b", "innerEar": "#c6df66", "suit": "#1d2c4e", "trim": "#ff9a11", "boot": "#253454", "blush": "#ff7c6d",
                "materials": {"skin": ["SA_Skin", "SA_SkinFace"], "innerEar": ["SA_InnerEar"], "suit": ["SA_Suit"], "trim": ["SA_Trim", "SA_Gold"],
-                             "boot": ["SA_Boot", "SA_Sole"], "blush": "alpha of the SA_SkinFace base-colour texture"}},
+                             "boot": ["SA_Boot", "SA_Sole"], "blush": "alpha of the SA_SkinFace base-color texture"}},
     "outfit": {"pieces": ["Jumpsuit", "Belt", "Collar", "Cuffs", "KneeRings", "Boots", "Emblem"], "body": "Body (green, under the suit)",
                "rule": "every piece is its own skinned mesh on the same skeleton; hide or swap pieces freely"},
     "anchors": {"seat": "seat contact under the hips; the sit clip puts it at the model origin, so parent the root to a vehicle seatMount",

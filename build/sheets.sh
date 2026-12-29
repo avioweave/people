@@ -16,7 +16,7 @@ jobs.append({"q": f"glb={rel}&view=front&span=0.2&cx=0.1&cy=0.72&morph=blink:1",
 jobs.append({"q": f"glb={rel}&view=front&span=0.09&cx=0&cy=0.63", "out": f"{o}/mouth.png", "w": 700, "h": 700})
 json.dump(jobs, open(f"{o}/jobs.json", "w"))
 EOF
-NODE_PATH=/home/ai/dev/anywhere-store/node_modules timeout 300 node test/shots.mjs http://127.0.0.1:18931 $O/jobs.json | grep -v "^shot" || true
+NODE_PATH=$HOME/dev/anywhere-store/node_modules timeout 300 node test/shots.mjs http://127.0.0.1:18931 $O/jobs.json | grep -v "^shot" || true
 python3 build/compose.py $O/sheet1.jpg "expressions ($TAG)" $O/neutral.png $O/happy.png $O/surprised.png $O/sad.png $O/curious.png $O/blink.png --h 420
 python3 build/compose.py $O/sheet2.jpg "speech + eyes ($TAG)" $O/A.png $O/O.png $O/MBP.png $O/jawOpen.png $O/lookIn.png $O/lookUpOut.png --h 420
 python3 build/compose.py $O/sheet3.jpg "blink eye + closed mouth ($TAG)" $O/blink-eye.png $O/mouth.png --h 500

@@ -1,4 +1,4 @@
-// AvioWeave People: load and drive the Saucer Academy alien (and later characters) in any three.js app.
+// AvioWeave People: load and drive the Saucer Academy alien and the customizable humans in any three.js app.
 // Plain ES module. Peer dependency: three (bring your own; the import map must resolve 'three' and 'three/addons/').
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -26,7 +26,10 @@ export function applyShape(mesh, dict, inf, name, value) {
   inf[ks[j + 1][1]] += f;
 }
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
+
+// The humans (Pilot, Worker, random people, crowds): see src/humans.js
+export * from './humans.js';
 
 const HERE = new URL('..', import.meta.url).href; // repo root (works from Pages or a vendored copy)
 
@@ -145,13 +148,13 @@ export class Character {
   /** Aim the eyes at a world point (null = straight ahead). The whole eyeball turns rigidly on its eye bone (up to ~15 deg). */
   lookAt(target) { this.lookTarget = target ? target.clone() : null; }
 
-  // ---------------------------------------------------------------- colours and outfit
-  /** Runtime colours: { skin, innerEar, suit, trim, boot, blush, blushStrength }. */
+  // ---------------------------------------------------------------- colors and outfit
+  /** Runtime colors: { skin, innerEar, suit, trim, boot, blush, blushStrength }. */
   setLook(c = {}) {
     const col = (x) => new THREE.Color(x);
     const set = (name, color, dropMap = true) => {
       const m = this.materials.get(name); if (!m) return;
-      if (dropMap) m.map = null; // the kit's base-colour tiles are flat colour; grain stays in the normal map
+      if (dropMap) m.map = null; // the kit's base-color tiles are flat color; grain stays in the normal map
       m.color = col(color); m.needsUpdate = true;
     };
     if (c.skin) {

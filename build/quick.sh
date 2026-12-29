@@ -19,5 +19,5 @@ case $S in
      timeout 300 build/bl.sh .tmp/stageD.blend --python build/export_glb.py -- "$PWD/.tmp/stageD.glb" high --anim > .tmp/exD.log 2>&1 || { tail -20 .tmp/exD.log; exit 1; } ;;
 esac
 if [ $# -ge 2 ]; then
-  NODE_PATH=/home/ai/dev/anywhere-store/node_modules timeout 300 node test/shots.mjs http://127.0.0.1:18931 "$2"
+  NODE_PATH=$HOME/dev/anywhere-store/node_modules timeout 300 node test/shots.mjs http://127.0.0.1:18931 "$2"
 fi

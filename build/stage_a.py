@@ -298,7 +298,7 @@ def face_texture(info, size=2048, strength=0.85):
 
 face_png = face_texture(heads["high"][1])
 
-# SA_SkinFace: SA_Skin's grain (normal/ORM on the tile UV) + the baked face colour on the face UV
+# SA_SkinFace: SA_Skin's grain (normal/ORM on the tile UV) + the baked face color on the face UV
 skin = get_mat("SA_Skin")
 face = skin.copy(); face.name = "SA_SkinFace"
 nt = face.node_tree

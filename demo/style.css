@@ -1,23 +1,37 @@
-html, body { margin: 0; height: 100%; height: 100dvh; background: #1b3a52; color: #eef3f8; font: 14px/1.35 system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; height: 100dvh; background: #1b3a52; color: #eef3f8; font: 14px/1.35 system-ui, sans-serif; overflow: hidden; }
 #app { display: flex; height: 100%; }
 #view { position: relative; flex: 1; min-width: 0; }
 #view canvas { display: block; width: 100%; height: 100%; }
 #hint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #d8e6f2; opacity: 0.85; }
-#status { position: absolute; left: 10px; top: 8px; font-size: 13px; background: #0008; padding: 3px 8px; border-radius: 4px; }
-#side { width: 360px; overflow-y: auto; padding: 10px 12px; background: #0d263e; border-left: 1px solid #214358; box-sizing: border-box; }
+#status { position: absolute; left: 10px; top: 8px; font-size: 13px; background: #0008; padding: 3px 8px; border-radius: 4px; max-width: calc(100% - 40px); }
+#side { width: 380px; overflow-y: auto; padding: 8px 12px; background: #0d263e; border-left: 1px solid #214358; box-sizing: border-box; }
 h1 { font-size: 17px; margin: 2px 0 6px; } h1 small { font-weight: normal; opacity: 0.6; font-size: 12px; }
+h3 { font-size: 13px; color: #ffb347; margin: 8px 0 3px; font-weight: 600; }
 fieldset { border: 1px solid #2f5878; border-radius: 6px; margin: 8px 0; padding: 6px 8px 8px; }
 legend { padding: 0 4px; color: #ffb347; font-weight: 600; }
-label { display: block; margin: 3px 0; }
+label { display: block; margin: 3px 0; } label.inline { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; margin: 0 0 0 4px; }
 .btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 13px; } .row .btns { margin: 0; }
+.row.seed input { flex: 1; min-width: 0; background: #081b2d; color: #eef3f8; border: 1px solid #3d6a8c; border-radius: 4px; padding: 3px 6px; font: 13px ui-monospace, monospace; }
 button { background: #214358; color: #eef3f8; border: 1px solid #3d6a8c; border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 13px; }
 button.on { background: #ff9a11; color: #0d263e; border-color: #ff9a11; }
-.slider { display: grid; grid-template-columns: 128px 1fr 34px; align-items: center; gap: 4px; font-size: 12px; margin: 1px 0; }
+#who button { flex: 1; font-size: 14px; padding: 5px 6px; }
+.slider { display: grid; grid-template-columns: 128px 1fr 38px; align-items: center; gap: 4px; font-size: 12px; margin: 1px 0; }
 .slider input { width: 100%; }
+.slider.bipolar span:first-child { color: #ffd9a0; }
 .color { display: grid; grid-template-columns: 80px 46px 1fr; align-items: center; gap: 6px; margin: 2px 0; }
 .mono { font: 11px/1.3 ui-monospace, monospace; opacity: 0.85; white-space: pre; }
-.fun { background: #163450; border-left: 3px solid #9ee18b; padding: 5px 8px; margin: 6px 0; font-size: 13px; }
+.fun { background: #163450; border-left: 3px solid #9ee18b; padding: 4px 8px; margin: 6px 0; font-size: 12.5px; }
 .small { font-size: 12px; opacity: 0.75; }
 a { color: #9ee18b; }
 #sliders { max-height: 330px; overflow-y: auto; }
-@media (max-width: 760px) { #app { flex-direction: column; } #view { height: 55dvh; flex: none; } #side { width: 100%; } }
+#hpanel { border: 1px solid #2f5878; border-radius: 6px; padding: 4px 8px 8px; max-height: calc(100dvh - 300px); min-height: 160px; overflow-y: auto; }
+#face-find { width: 100%; box-sizing: border-box; margin: 4px 0; background: #081b2d; color: #eef3f8; border: 1px solid #3d6a8c; border-radius: 4px; padding: 3px 6px; }
+.slot { display: grid; grid-template-columns: 96px 1fr 40px; align-items: center; gap: 6px; margin: 3px 0; font-size: 13px; }
+.slot select, .slot input[type=color] { width: 100%; box-sizing: border-box; }
+select { background: #081b2d; color: #eef3f8; border: 1px solid #3d6a8c; border-radius: 4px; padding: 2px 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 3px; margin: 3px 0; }
+.swatches button { width: 24px; height: 22px; padding: 0; border: 2px solid #0d263e; }
+.swatches button.on { border-color: #ff9a11; }
+.picker { display: flex; gap: 6px; align-items: center; font-size: 12px; margin: 3px 0; }
+@media (max-width: 760px) { html, body { overflow: auto; } #app { flex-direction: column; } #view { height: 55dvh; flex: none; } #side { width: 100%; } #hpanel { max-height: none; } }

@@ -1,6 +1,6 @@
 // Rig Studio check (viewer only, no changes to rig-studio): the academy-alien snapshot loads, its embedded clips are
 // offered and play, and the VRMC_springBone antennae swing (spring angles change) during the walk clip.
-// usage: NODE_PATH=/home/ai/dev/anywhere-store/node_modules node test/rig-studio.mjs [http://127.0.0.1:18868] [outDir]
+// usage: NODE_PATH=<node_modules with playwright> node test/rig-studio.mjs [http://127.0.0.1:18868] [outDir]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);

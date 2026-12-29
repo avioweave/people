@@ -64,7 +64,7 @@ for nm, m in MOUTH:
         jobs.append({"q": f"glb=../{glb}&view=front&span=0.22&cx=0&cy=0.625&morph={m}", "out": f"{T}/mouth-{nm}-{ver}.png", "w": 420, "h": 420})
 jobs.append({"q": "glb=../.tmp/astra-web.glb&view=front&span=0.22&cx=0&cy=0.625", "out": f"{T}/mouth-astra.png", "w": 420, "h": 420})
 json.dump(jobs, open(f"{T}/jobs.json", "w"))
-subprocess.run(f"NODE_PATH=/home/ai/dev/anywhere-store/node_modules timeout 600 node test/shots.mjs http://127.0.0.1:18931 {T}/jobs.json > {T}/shots.log 2>&1", shell=True, check=True)
+subprocess.run(f"NODE_PATH=$HOME/dev/anywhere-store/node_modules timeout 600 node test/shots.mjs http://127.0.0.1:18931 {T}/jobs.json > {T}/shots.log 2>&1", shell=True, check=True)
 
 
 def label(im, text):

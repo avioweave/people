@@ -6,7 +6,7 @@ GLB=$(realpath "$1"); STEP=$2; LABEL=$3; NOTES=$4
 cd "$(dirname "$0")/.."
 python3 - "$GLB" .tmp/checks-$STEP.json <<'EOF'
 import sys, json
-sys.path.insert(0, '/home/ai/dev/character-toolkit/rigging')
+import os; sys.path.insert(0, os.path.expanduser('~/dev/character-toolkit/rigging'))
 import check_rig
 r = check_rig.check(sys.argv[1])
 json.dump(check_rig.rig_studio_summary(r), open(sys.argv[2], 'w'), indent=1)

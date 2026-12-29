@@ -1,7 +1,7 @@
 {
   "name": "@lewismoten/avioweave-people",
-  "version": "0.1.1",
-  "description": "AvioWeave People (working name): AvioWeave's own rigged three.js characters. First: the Saucer Academy alien, a made-up cartoon pilot with a VRM-named humanoid rig, ARKit 52 + speech + expression shapes, spring antennae, hand-keyed clips and separate outfit meshes. Part of the AvioWeave family.",
+  "version": "0.2.0",
+  "description": "AvioWeave People (working name): three.js characters for the AvioWeave family. The rigged Saucer Academy alien (VRM-named humanoid rig, ARKit 52 + speech shapes, spring antennae, hand-keyed clips), plus customizable humans (Pilot, Worker, random people and crowds from a seed) on one shared body with 83 shape sliders and interchangeable clothing.",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -10,15 +10,45 @@
     "./dist/*": "./dist/*",
     "./characters/*": "./characters/*"
   },
-  "files": ["src/", "dist/", "characters/", "README.md", "ASSETS.md", "LICENSE"],
+  "files": [
+    "src/",
+    "dist/",
+    "characters/",
+    "README.md",
+    "ASSETS.md",
+    "LICENSE"
+  ],
   "scripts": {
+    "test": "node --test test/humans.test.mjs",
     "test:browser": "node test/browser.mjs",
-    "test:rig-studio": "node test/rig-studio.mjs"
+    "test:humans-browser": "node test/humans-browser.mjs",
+    "test:rig-studio": "node test/rig-studio.mjs",
+    "images": "node build/readme-images.mjs",
+    "build:humans": "python3 build/humans/build.py"
   },
-  "peerDependencies": { "three": ">=0.160.0" },
-  "keywords": ["avioweave", "three", "threejs", "character", "glb", "vrm", "arkit", "spring-bones", "alien"],
+  "peerDependencies": {
+    "three": ">=0.160.0"
+  },
+  "keywords": [
+    "avioweave",
+    "three",
+    "threejs",
+    "character",
+    "glb",
+    "vrm",
+    "arkit",
+    "spring-bones",
+    "alien",
+    "human",
+    "character-creator",
+    "crowd",
+    "seed"
+  ],
   "author": "Lewis Moten <lewismoten@gmail.com>",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/lewismoten/avioweave-people.git" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lewismoten/avioweave-people.git"
+  },
   "homepage": "https://lewismoten.github.io/avioweave-people/"
 }
