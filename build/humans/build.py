@@ -14,7 +14,9 @@ the body, hair and every garment). This script merges them into one wardrobe fil
   can hide skin under whatever is worn (a body triangle is hidden only when all three corners are covered).
 
 usage: python3 build/humans/build.py <r5f-out-dir> [--out dist]
-Needs numpy and Pillow. The r5F source files are private; the outputs are what the repo ships.
+Needs numpy and Pillow, plus Blender 4.5 (through build/bl.sh) for the body's bone-heat weights. The r5F source
+files are private; the outputs are what the repo ships. Since 0.3.0 the build also rigs, skins and animates the humans
+(rig.py, skin.py, rigbuild.py, clips.py).
 """
 import argparse, base64, copy, io, json, os, sys
 import numpy as np
@@ -22,6 +24,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
 from glb import GLB  # noqa: E402
+import rigbuild, clips  # noqa: E402
 
 CREW_ITEMS = {  # node name in crew*.glb -> node name in the merged file
     'polo_navy': 'polo_navy', 'vest_hivis': 'vest_hivis', 'trousers_cargo_navy': 'trousers_cargo_navy',
@@ -250,7 +253,11 @@ def prune_accessors(g):
                 p['indices'] = mark(p['indices'])
             if 'targets' in p:
                 p['targets'] = [{k: mark(a) for k, a in t.items()} for t in p['targets']]
-    assert not g.g.get('animations') and not g.g.get('skins')
+    for sk in g.g.get('skins', []):
+        sk['inverseBindMatrices'] = mark(sk['inverseBindMatrices'])
+    for an in g.g.get('animations', []):
+        for sm in an['samplers']:
+            sm['input'] = mark(sm['input']); sm['output'] = mark(sm['output'])
     g.g['accessors'] = used
     # textures and images no material uses any more (the colored tiles the gray detail replaced)
     tex_remap, texs, img_remap, imgs = {}, [], {}, []
@@ -358,7 +365,31 @@ def b64bits(mask):
     return base64.b64encode(np.packbits(mask.astype(np.uint8), bitorder='little').tobytes()).decode()
 
 
-def build(src, out, lod, recipes):
+def compact_nodes(g):
+    """Drop the nodes merge_parts emptied and renumber every node reference."""
+    keep = [i for i, n in enumerate(g.g['nodes']) if not n.get('name', '').startswith('_removed_')]
+    remap = {o: k for k, o in enumerate(keep)}
+    g.g['nodes'] = [g.g['nodes'][i] for i in keep]
+    for n in g.g['nodes']:
+        if 'children' in n:
+            n['children'] = [remap[c] for c in n['children']]
+    for sc in g.g['scenes']:
+        sc['nodes'] = [remap[i] for i in sc['nodes']]
+    for sk in g.g.get('skins', []):
+        sk['joints'] = [remap[i] for i in sk['joints']]; sk['skeleton'] = remap[sk['skeleton']]
+    for an in g.g.get('animations', []):
+        for ch in an['channels']:
+            ch['target']['node'] = remap[ch['target']['node']]
+    # meshes merge_parts replaced
+    used = sorted({n['mesh'] for n in g.g['nodes'] if 'mesh' in n})
+    mremap = {o: k for k, o in enumerate(used)}
+    g.g['meshes'] = [g.g['meshes'][i] for i in used]
+    for n in g.g['nodes']:
+        if 'mesh' in n:
+            n['mesh'] = mremap[n['mesh']]
+
+
+def build(src, out, lod, recipes, model=None):
     suf = LODS[lod]
     pil = GLB(os.path.join(src, f'captain{suf}.glb'))
     crew = GLB(os.path.join(src, f'crew{suf}.glb'))
@@ -384,6 +415,14 @@ def build(src, out, lod, recipes):
         c = body_cover(pil, item, recipes)
         cover[item] = b64bits(c)
         print(f'  {lod}: {item} covers {int(c.sum())} body vertices', flush=True)
+    eye_offsets = scene_extras_of(pil).get('eyeOffsets', {})
+    if model is None:
+        model = rigbuild.RigModel(pil, eye_offsets, log=lambda m: print(f'  {lod}:{m}', flush=True))
+    order = pil.g['meshes'][node_by_name(pil, 'Body')[1]['mesh']]['extras']['targetNames']
+    rigbuild.merge_parts(pil, order=order)
+    jn = rigbuild.apply_skin(pil, model, lod)
+    clip_names = clips.add_animations(pil, jn, model.J, rigbuild.add_raw)
+    compact_nodes(pil)
     means = gray_detail(pil, RECOLOR)
     qs = quantize_morphs(pil)
     prune_accessors(pil)
@@ -393,11 +432,18 @@ def build(src, out, lod, recipes):
                       'copyright': '2026 Lewis Moten (MIT)',
                       'extras': {'avioweaveHumans': {'lod': lod, 'revision': scene_extras.get('revision'),
                                                      'eyeOffsets': scene_extras.get('eyeOffsets', {}),
-                                                     'bodyVertices': nbody, 'cover': cover, 'detailMean': means}}}
+                                                     'bodyVertices': nbody, 'cover': cover, 'detailMean': means,
+                                                     'rig': rigbuild.rig_extras(model), 'clips': clip_names,
+                                                     'sitHipsY': clips.SIT_HIPS_Y}}}
     path = os.path.join(out, f'human{suf}.glb')
     pil.save(path)
     tris = sum(len(pil.acc(p['indices'])) // 3 for me in pil.g['meshes'] for p in me['primitives'])
     print(f'{path}: {os.path.getsize(path):,} bytes, {tris:,} triangles in the whole wardrobe, morph targets {qs}')
+    return model
+
+
+def scene_extras_of(g):
+    return g.g['scenes'][0].get('extras', {})
 
 
 def main():
@@ -405,8 +451,9 @@ def main():
     ap.add_argument('src'); ap.add_argument('--out', default='dist'); ap.add_argument('--lod', nargs='*', default=list(LODS))
     a = ap.parse_args()
     recipes = [json.load(open(os.path.join(a.src, f)))['sliders'] for f in ('captain.json', 'crew.json')]
-    for lod in a.lod:
-        build(a.src, a.out, lod, recipes)
+    model = None
+    for lod in sorted(set(a.lod) | {'high'}, key=list(LODS).index):   # High first: the rig is computed on the High body
+        model = build(a.src, a.out, lod, recipes, model)
 
 
 if __name__ == '__main__':

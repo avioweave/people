@@ -26,7 +26,7 @@ export function applyShape(mesh, dict, inf, name, value) {
   inf[ks[j + 1][1]] += f;
 }
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 // The humans (Pilot, Worker, random people, crowds): see src/humans.js
 export * from './humans.js';

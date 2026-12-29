@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   loadAcademyAlien, VERSION, ARKIT_52, SPEECH, EXPRESSIONS, DEFAULT_JIGGLE, CHARACTERS,
   loadHuman, randomLook, HUMAN_SLIDERS, HUMAN_PRESETS, WARDROBE, WARDROBE_SLOTS, HAIR_STYLES, BEARDS, SKIN_TONES, EYE_COLORS, HAIR_COLORS, toneAt,
+  COMPARE_LOOKS,
 } from '../src/index.js';
 
 const q = new URLSearchParams(location.search);
@@ -34,11 +35,12 @@ const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
 const HOMES = {
   alien: { pos: new THREE.Vector3(0.9, 0.85, 2.2), target: new THREE.Vector3(0, 0.5, 0) },
   human: { pos: new THREE.Vector3(1.55, 1.3, 4.4), target: new THREE.Vector3(0, 0.93, 0) },
+  compare: { pos: new THREE.Vector3(1.9, 1.35, 5.0), target: new THREE.Vector3(0, 0.9, 0) },
 };
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.screenSpacePanning = true;
 const home = (k) => { camera.position.copy(HOMES[k].pos); controls.target.copy(HOMES[k].target); };
-canvas.addEventListener('dblclick', () => home(who === 'alien' ? 'alien' : 'human'));
+canvas.addEventListener('dblclick', () => home(who === 'alien' ? 'alien' : who === 'compare' ? 'compare' : 'human'));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function resize() {
   const r = canvas.parentElement.getBoundingClientRect();
@@ -67,7 +69,7 @@ function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
   const m = h.match(/^(?:random|seed)=(.+)$/);
   if (m) return { who: 'random', seed: /^\d+$/.test(m[1]) ? +m[1] : m[1] };
-  if (['alien', 'pilot', 'worker', 'random'].includes(h)) return { who: h };
+  if (['alien', 'pilot', 'worker', 'random', 'compare'].includes(h)) return { who: h };
   return { who: 'pilot' };
 }
 function writeHash() {
@@ -222,6 +224,18 @@ function buildHumanUi() {
   $('h-reset').onclick = () => { if (who === 'random') human.randomize(seed); else human.fromJSON(HUMAN_PRESETS[who]); edited = false; syncHumanUi(); status(); };
   $('h-copy').onclick = () => { const t = JSON.stringify(human.toJSON(), null, 1); navigator.clipboard?.writeText(t).catch(() => {}); console.log(t); $('status').textContent = 'Look copied as JSON (also in the console).'; };
   $('h-look').onchange = (e) => { if (!e.target.checked) human.lookAt(null); };
+  $('h-clip').onchange = () => { for (const h of activeHumans()) h.play($('h-clip').value || null); };
+  $('h-jig').onchange = () => { for (const h of activeHumans()) h.setJiggle({ enabled: $('h-jig').checked }); };
+  $('h-jig-s').oninput = () => { $('h-jig-v').textContent = (+$('h-jig-s').value).toFixed(2); for (const h of activeHumans()) h.setJiggle({ strength: +$('h-jig-s').value }); };
+  $('compare').onclick = () => select(who === 'compare' ? 'worker' : 'compare');
+}
+/** The humans on screen now (one person, or the heavy and muscular pair). */
+function activeHumans() { return who === 'compare' ? (pair ? [pair.a, pair.b] : []) : (human ? [human] : []); }
+/** Bring a human in line with the animation and jiggle controls. */
+function applyMotion(h) {
+  const clip = $('h-clip').value || null;
+  h.setJiggle({ enabled: $('h-jig').checked, strength: +$('h-jig-s').value });
+  if (h.clipName !== clip) h.play(clip, { fade: 0.2 });
 }
 function syncSliders() {
   const s = human.state.sliders;
@@ -254,8 +268,66 @@ async function showHuman(look) {
   buildHumanUi();
   if (look) human.fromJSON(look); else if (carry) human.fromJSON(carry);
   scene.add(human.root);
+  applyMotion(human);
   syncHumanUi();
 }
+
+// a plain chair for the humans' sit clip (seat top about 0.40 m on the base body, scaled with leg length)
+const chairs = new Map();
+function chairFor(h) {
+  if (!chairs.has(h)) {
+    const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#5b6f86', roughness: 0.6 });
+    const seatM = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.05, 0.44), m); seatM.position.set(0, -0.025, 0); g.add(seatM);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.04), m); back.position.set(0, 0.25, -0.23); g.add(back);
+    for (const [x, z] of [[-0.2, -0.19], [0.2, -0.19], [-0.2, 0.19], [0.2, 0.19]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 1, 10), new THREE.MeshStandardMaterial({ color: '#8893a8', metalness: 0.6, roughness: 0.4 }));
+      leg.name = 'leg'; leg.position.set(x, -0.5, z); g.add(leg);
+    }
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.visible = false; scene.add(g); chairs.set(h, g);
+  }
+  return chairs.get(h);
+}
+function placeChairs() {
+  const on = new Set(activeHumans().filter((h) => h.root.visible && h.clipName === 'sit'));
+  for (const h of on) {
+    const c = chairFor(h), top = 0.40 * h._legScale;
+    c.visible = true; c.position.set(h.root.position.x, top, h.root.position.z - 0.06); c.rotation.y = h.root.rotation.y;
+    c.traverse((o) => { if (o.name === 'leg') { o.scale.y = top - 0.05; o.position.y = -0.05 - (top - 0.05) / 2; } });
+  }
+  for (const [h, c] of chairs) if (!on.has(h)) c.visible = false;
+}
+
+// ---------------------------------------------------------------- heavy vs muscular (both walking)
+let pair = null;
+const pairCache = {};
+const belly = { a: [], b: [] };
+async function showCompare() {
+  const prev = pair;
+  pair = await (pairCache[lod] ||= Promise.all([loadHuman({ lod, look: COMPARE_LOOKS.heavy }), loadHuman({ lod, look: COMPARE_LOOKS.muscular })])
+    .then(([a, b]) => { for (const h of [a, b]) h.root.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return { a, b }; }));
+  if (prev && prev !== pair) { prev.a.root.removeFromParent(); prev.b.root.removeFromParent(); }
+  pair.a.root.position.set(-0.6, 0, 0); pair.b.root.position.set(0.6, 0, 0);
+  scene.add(pair.a.root, pair.b.root);
+  for (const h of [pair.a, pair.b]) { h.root.visible = true; applyMotion(h); h.resetJiggleStats(); }
+  belly.a.length = belly.b.length = 0;
+}
+const tagPos = new THREE.Vector3();
+function placeTags() {
+  const on = who === 'compare' && pair;
+  for (const [id, h] of [['tag-a', pair?.a], ['tag-b', pair?.b]]) {
+    const el = $(id); el.hidden = !on; if (!on) continue;
+    h.bones.head.getWorldPosition(tagPos); tagPos.y += 0.3; tagPos.project(camera);
+    el.style.left = ((tagPos.x + 1) / 2 * 100) + '%'; el.style.top = ((1 - tagPos.y) / 2 * 100) + '%';
+  }
+}
+function compareStatus(dt) {
+  const keep = (arr, h) => { arr.push(h.jiggleStats().bellyJiggle?.offset || 0); while (arr.length > 120) arr.shift(); return Math.max(...arr); };
+  const a = keep(belly.a, pair.a), b = keep(belly.b, pair.b);
+  if (++compareStatus.n % 6) return;
+  $('status').textContent = `Heavy vs Muscular, ${lod} detail: belly bounce (peak, last 2 s) heavy ${(a * 100).toFixed(1)} cm, muscular ${(b * 100).toFixed(1)} cm`;
+}
+compareStatus.n = 0;
 
 // ---------------------------------------------------------------- switching characters
 const newSeed = () => Math.floor(Math.random() * 1e6);
@@ -266,7 +338,20 @@ async function select(w, s) {
   $('status').textContent = 'Loading…';
   if (w === 'random') { seed = s ?? newSeed(); $('seed').value = seed; } else { seed = null; $('seed').value = ''; }
   writeHash();
-  if (w === 'alien') {
+  const cmp = w === 'compare';
+  for (const id of ['htabs', 'hpanel']) $(id).hidden = cmp;
+  for (const id of ['h-reset', 'h-copy']) $(id).disabled = cmp;
+  $('compare-note').hidden = !cmp; $('compare').classList.toggle('on', cmp);
+  $('compare').textContent = cmp ? 'Back to one person' : 'Heavy vs Muscular, both walking';
+  if (!cmp && pair) { pair.a.root.visible = pair.b.root.visible = false; }
+  if (cmp) {
+    if (human) human.root.visible = false;
+    if (alien) { alien.root.visible = false; seat.visible = false; }
+    buildHumanUi();
+    if (was !== 'compare') $('h-clip').value = 'walk';
+    await showCompare();
+    if (was !== 'compare') home('compare');
+  } else if (w === 'alien') {
     if (human) human.root.visible = false;
     await showAlien(); alien.root.visible = true;
     if (was !== 'alien') home('alien');
@@ -280,6 +365,7 @@ async function select(w, s) {
   status();
 }
 function status() {
+  if (who === 'compare') { $('status').textContent = `Heavy vs Muscular, ${lod} detail: measuring the belly bounce…`; return; }
   if (who === 'alien') { $('status').textContent = `${CHARACTERS['academy-alien'].name}: ${lod} detail, ${alien.meshes.length} meshes, ${Object.keys(alien.clips).length} animations`; return; }
   const s = human.stats();
   const name = who === 'random' ? `Random person, seed ${seed}` : HUMAN_PRESETS[who].name;
@@ -289,7 +375,7 @@ async function setLod(l) {
   lod = l;
   for (const b of $('lods').children) b.classList.toggle('on', b.textContent === l);
   const u = new URL(location.href); u.searchParams.set('lod', l); history.replaceState(null, '', u.href);
-  if (who === 'alien') { await showAlien(); alien.root.visible = true; } else { await showHuman(); human.root.visible = true; }
+  if (who === 'alien') { await showAlien(); alien.root.visible = true; } else if (who === 'compare') await showCompare(); else { await showHuman(); human.root.visible = true; }
   status();
 }
 for (const l of LODS) { const b = el('button', { textContent: l }); b.classList.toggle('on', l === lod); b.onclick = () => setLod(l); $('lods').appendChild(b); }
@@ -312,8 +398,15 @@ function render(dt) {
     moveWalker(dt);
     alien.update(dt);
     if (++tipFrame % 10 === 0) $('tips').textContent = alien.tipStats().map((s) => `${s.name}: tip lag ${(s.lag * 100).toFixed(1)} cm`).join('\n');
-  } else if (human && $('h-look').checked) human.lookAt(camera.position);
+  } else if (who === 'compare' && pair) {
+    pair.a.update(dt); pair.b.update(dt);
+    compareStatus(dt);
+  } else if (human) {
+    if ($('h-look').checked) human.lookAt(camera.position);
+    human.update(dt);
+  }
   controls.update();
+  placeTags(); placeChairs();
   renderer.render(scene, camera);
 }
 function loop(t) { if (!looping) return; clock.update(t); render(clock.getDelta()); requestAnimationFrame(loop); }
@@ -322,7 +415,7 @@ await select(start.who, start.seed).catch((e) => { $('status').textContent = 'Co
 loop();
 
 window.demo = {
-  get char() { return alien; }, get alien() { return alien; }, get human() { return human; }, get who() { return who; }, get seed() { return seed; },
+  get char() { return alien; }, get alien() { return alien; }, get human() { return human; }, get pair() { return pair; }, get who() { return who; }, get seed() { return seed; },
   scene, camera, controls, renderer, render, setClip, select, setLod, home, syncHumanUi,
   stop() { looping = false; }, start() { looping = true; clock.update(); loop(); }, ready: true,
 };

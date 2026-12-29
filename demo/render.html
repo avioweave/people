@@ -8,7 +8,7 @@
 // The same lights, floor and background as the demo; the camera frames whatever is shown to fill the image.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { loadAcademyAlien, loadHuman, makeCrowd, HUMAN_PRESETS, randomLook, VERSION } from '../src/index.js';
+import { loadAcademyAlien, loadHuman, makeCrowd, HUMAN_PRESETS, COMPARE_LOOKS as COMPARE, randomLook, VERSION } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 let W = +(q.get('w') || 720), H = +(q.get('h') || 960);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -50,6 +50,13 @@ function frame({ yaw = 22, pitch = 6, margin = 1.12, target } = {}) {
   floor.scale.setScalar(r / 2.4); ring.scale.setScalar(r / 2.4);
 }
 const human = (lod) => (cache['h' + lod] ||= loadHuman({ lod }));
+/** Play a clip from its start and step it (and the springs) for t seconds at a fixed rate. */
+function advance(h, clip, t, fps = 60) {
+  h.mixer.stopAllAction(); h.action = null; h.clipName = null; h.setJiggle({ enabled: false }); h.setJiggle({ enabled: h.lod !== 'low' });
+  if (clip) h.play(clip);
+  h.update(0);
+  for (let i = 0; i < Math.round(t * fps); i++) h.update(1 / fps);
+}
 window.R = {
   VERSION,
   async alien({ lod = 'high', clip = 'idle', t = 1.2, shapes = {} } = {}) {
@@ -58,13 +65,32 @@ window.R = {
     for (let i = 0; i < Math.round(t * 60); i++) a.update(1 / 60);
     put(a.root); return { meshes: a.meshes.length };
   },
-  async human({ lod = 'high', look, preset, seed, outfit } = {}) {
+  async human({ lod = 'high', look, preset, seed, outfit, sliders, clip = null, t = 0 } = {}) {
     const h = await human(lod);
     h.fromJSON(look || (seed !== undefined ? randomLook(seed) : HUMAN_PRESETS[preset || 'pilot']));
     if (outfit) h.setOutfit(outfit);
+    if (sliders) h.setSliders(sliders);
     h.root.position.set(0, 0, 0); h.root.rotation.set(0, 0, 0);
+    advance(h, clip, t);
     put(h.root); return { stats: h.stats(), look: h.toJSON() };
   },
+  /** Heavy vs muscular side by side (the demo's comparison view), both playing the same clip. */
+  async compare({ lod = 'high', clip = 'walk', t = 0, gap = 0.62, yaw = 0 } = {}) {
+    const [a, b] = await Promise.all([cache['ca' + lod] ||= loadHuman({ lod, look: COMPARE.heavy }), cache['cb' + lod] ||= loadHuman({ lod, look: COMPARE.muscular })]);
+    a.fromJSON(COMPARE.heavy); b.fromJSON(COMPARE.muscular);
+    const g = new THREE.Group(); a.root.position.set(-gap, 0, 0); b.root.position.set(gap, 0, 0);
+    a.root.rotation.y = b.root.rotation.y = yaw;
+    g.add(a.root, b.root);
+    advance(a, clip, t); advance(b, clip, t);
+    put(g);
+    return { heavy: a.jiggleStats().bellyJiggle, muscular: b.jiggleStats().bellyJiggle };
+  },
+  /** Step the shown comparison or human further (dt seconds per frame, n frames). */
+  step(dt = 1 / 30, n = 1) { const hs = []; shown?.traverse((o) => { if (o.name === 'HumanRoot') hs.push(o.userData.human); }); for (let i = 0; i < n; i++) for (const h of hs) h?.update(dt); return hs.length; },
+  /** Belly joint offsets of the shown comparison (metres). */
+  bellies() { const hs = []; shown?.traverse((o) => { if (o.name === 'HumanRoot') hs.push(o.userData.human); }); const b = hs.map((h) => h.jiggleStats().bellyJiggle.offset); return { heavy: b[0] || 0, muscular: b[1] || 0 }; },
+  /** A live, animated crowd (every member a skinned Human) for timing. */
+  async liveCrowd(opts) { const c = await makeCrowd({ ...opts, bake: false }); put(c.root); return { stats: c.stats }; },
   async crowd(opts) {
     const c = await makeCrowd(opts);
     put(c.root); return { stats: c.stats, looks: c.looks.map((l) => l.seed) };

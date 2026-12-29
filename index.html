@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AvioWeave People: alien, pilot, worker and random people</title>
-<meta name="description" content="AvioWeave People: three.js characters. The rigged Saucer Academy alien, and customizable humans (Pilot, Worker, random people from a seed) on one shared body with interchangeable clothing.">
+<meta name="description" content="AvioWeave People: three.js characters. The rigged Saucer Academy alien, and customizable, rigged humans (Pilot, Worker, random people from a seed) on one shared body with interchangeable clothing, clips and fat-scaled soft-tissue jiggle.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AvioWeave People">
 <meta property="og:description" content="From browser to cockpit: a rigged cartoon alien plus customizable pilots, workers and crowds for three.js.">
@@ -23,6 +23,7 @@
 <body>
 <main id="app">
   <section id="view"><canvas id="c"></canvas>
+    <div class="tag" id="tag-a" hidden>Heavy</div><div class="tag" id="tag-b" hidden>Muscular</div>
     <div id="hint">Drag to orbit, Shift-drag or right-drag to pan, scroll to zoom, double-click to reset.</div>
     <div id="status">Loading…</div>
   </section>
@@ -35,8 +36,13 @@
     <div class="row"><span>Detail</span><div class="btns" id="lods"></div><button id="copy-link" title="Copy a link to this person">Copy link</button></div>
 
     <div id="human-ui" hidden>
-      <p class="fun"><b>Posed, not rigged yet.</b> Every human is one shared body: the sliders reshape it, and every clothing item fits every body.</p>
-      <div class="btns tabs"><button data-htab="body" class="htab on">Body</button><button data-htab="face" class="htab">Face</button><button data-htab="clothing" class="htab">Clothing</button><button data-htab="colors" class="htab">Colors</button></div>
+      <p class="fun">One shared, <b>rigged</b> body: the sliders reshape it (the skeleton follows), every clothing item fits every body, and soft tissue jiggles by body fat.</p>
+      <div class="row"><label for="h-clip">Animation</label><select id="h-clip"><option value="">A-pose (rest)</option><option value="idle" selected>Idle</option><option value="walk">Walk</option><option value="wave">Wave</option><option value="sit">Sit (chair)</option></select>
+        <label class="inline"><input type="checkbox" id="h-jig" checked> Jiggle</label></div>
+      <div class="slider" title="Soft-tissue spring strength (1 = default). The sliders decide how soft each body is."><span>Jiggle strength</span><input type="range" id="h-jig-s" min="0" max="2" step="0.05" value="1" aria-label="Jiggle strength"><span id="h-jig-v">1.00</span></div>
+      <div class="btns"><button id="compare" title="The same worker with a heavy, soft body and with a muscular one, both walking">Heavy vs Muscular, both walking</button></div>
+      <p class="fun" id="compare-note" hidden>Same face and clothes, two bodies, both walking. The heavy belly wobbles; the muscular body stays firm (body_muscle firms the tissue, body_weight and body_belly soften it). The numbers top left are measured on each belly joint.</p>
+      <div class="btns tabs" id="htabs"><button data-htab="body" class="htab on">Body</button><button data-htab="face" class="htab">Face</button><button data-htab="clothing" class="htab">Clothing</button><button data-htab="colors" class="htab">Colors</button></div>
       <div id="hpanel">
         <div data-hpane="body">
           <div id="h-derived"></div>

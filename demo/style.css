@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; height: 100dvh; background: #1b3a52; color: #eef3f8; font: 14px/1.35 system-ui, sans-serif; overflow: hidden; }
 #app { display: flex; height: 100%; }
 #view { position: relative; flex: 1; min-width: 0; }
@@ -22,10 +23,11 @@ button.on { background: #ff9a11; color: #0d263e; border-color: #ff9a11; }
 .color { display: grid; grid-template-columns: 80px 46px 1fr; align-items: center; gap: 6px; margin: 2px 0; }
 .mono { font: 11px/1.3 ui-monospace, monospace; opacity: 0.85; white-space: pre; }
 .fun { background: #163450; border-left: 3px solid #9ee18b; padding: 4px 8px; margin: 6px 0; font-size: 12.5px; }
+.tag { position: absolute; transform: translate(-50%, -100%); background: #0d263ecc; border: 1px solid #ff9a11; color: #ffd9a0; padding: 2px 8px; border-radius: 4px; font-size: 13px; pointer-events: none; white-space: nowrap; }
 .small { font-size: 12px; opacity: 0.75; }
 a { color: #9ee18b; }
 #sliders { max-height: 330px; overflow-y: auto; }
-#hpanel { border: 1px solid #2f5878; border-radius: 6px; padding: 4px 8px 8px; max-height: calc(100dvh - 300px); min-height: 160px; overflow-y: auto; }
+#hpanel { border: 1px solid #2f5878; border-radius: 6px; padding: 4px 8px 8px; max-height: calc(100dvh - 392px); min-height: 160px; overflow-y: auto; }
 #face-find { width: 100%; box-sizing: border-box; margin: 4px 0; background: #081b2d; color: #eef3f8; border: 1px solid #3d6a8c; border-radius: 4px; padding: 3px 6px; }
 .slot { display: grid; grid-template-columns: 96px 1fr 40px; align-items: center; gap: 6px; margin: 3px 0; font-size: 13px; }
 .slot select, .slot input[type=color] { width: 100%; box-sizing: border-box; }

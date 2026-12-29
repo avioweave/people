@@ -74,7 +74,12 @@ What this repo's build (`build/humans/build.py`) changed: merged both files into
 (the shared body, eyes, brows, lashes and mouth parts once; every garment and hair piece from both; the two belts named
 `belt_dress` / `belt_work`); baked `body_hand_relax` into the base with recomputed normals (its shape normals shaded
 the fingers with gray blotches); lowered the Pilot shirt's hem 3.5 cm; stored shape deltas as sparse normalized
-integers; turned recolorable tiles into gray detail tiles; added per-garment body cover masks.
+integers; turned recolorable tiles into gray detail tiles; added per-garment body cover masks. Since 0.3.0 it also
+merges parts that are always shown together (left and right eye layers, lashes, brows, both teeth, the oral cavity into
+the body), adds the 64-joint skeleton (VRM 1.0 humanoid names plus soft-tissue joints) with per-shape-key joint
+offsets, skin weights on every mesh (Blender 4.5.17 bone heat on the body, run headless and scripted, then transferred
+to every garment, hair and beard in numpy), and four clips keyed in code (`build/humans/clips.py`: idle, walk, wave,
+sit). No outside rig, weights or motion data were used.
 
 **Materials:** the Pilot and Crew PBR material kits (tileable maps: skin, hair, beard, shirt, polo, tie, uniform, safety
 vest mesh, binding, safety tape, leather, rubber, steel, rank gold; `Face/Iris.png`; `materials.json`), AI-made
@@ -91,7 +96,9 @@ only looked at and measured. They were never fed to any generator and are not in
 License of the derived humans, the build script and the demo: MIT (see `LICENSE`), © 2026 Lewis Moten.
 
 **README images:** `docs/images/alien.png`, `pilot.png`, `worker.png`, `crowd.png` are renders of this repository's own
-models made by `build/readme-images.mjs` (crowd seed 2026).
+models made by `build/readme-images.mjs` (crowd seed 2026). `docs/images/heavy-vs-muscular.gif` (0.3.0) is the same
+script's 30-frame render of the comparison looks (`COMPARE_LOOKS` in `src/human-looks.js`) walking, encoded by
+`build/anim.py`.
 
 ## Shipped binaries
 
@@ -100,11 +107,12 @@ models made by `build/readme-images.mjs` (crowd seed 2026).
 | `dist/academy-alien-low.glb` | 2,523,184 | `a4e40f87eee98b0e5ce40d2689ddf7905421f71fe480f724cc3b576ee74c34c1` |
 | `dist/academy-alien-medium.glb` | 3,327,436 | `10f722f6289e0c0119064888edff4e18058245cf7e0aae5cf9316f1f02807be2` |
 | `dist/academy-alien.glb` | 5,713,180 | `3bf4af3cc1943fda4e89b4df676c0b64387f38b38874cd81736dd3353dad8fc4` |
-| `dist/human-low.glb` | 2,163,896 | `2c5e721b2b6d458a0edb088733f0dba3d203e1a35ffe78a8f908e2e31bce32fa` |
-| `dist/human-medium.glb` | 5,244,628 | `a6d88c33be844e134984a8162d0c52943179b9ec2ec34c72aedc5319a6265399` |
-| `dist/human.glb` | 8,252,036 | `a2ca14620adc1d8b4e5483076c2515d013cfe866d65349a328820c376c6b4098` |
+| `dist/human-low.glb` | 2,220,264 | `0be39197025780dca5719a680838bfb2a63b69e585865c28dce38e9dc47a2188` |
+| `dist/human-medium.glb` | 5,342,708 | `0f3820cc3ffc7b189ee6a380f7e4e82eb850fb0a672ad09c59b61129b01b95b7` |
+| `dist/human.glb` | 8,439,116 | `da857ee830d9c9d9a2e4f27b75970ff009697ccd2b54bd9e04550021a9a38471` |
 | `docs/images/alien.png` | 231,645 | `44fe0f40437ae7f13619860d53516f9bf65e3f9833ccea8297f7c5c369db1afa` |
 | `docs/images/crowd.png` | 437,685 | `94ff1696bbd22c8d8f4e41fcb161acdeceee3190a89d409e9974ee3a98096de5` |
+| `docs/images/heavy-vs-muscular.gif` | 1,011,996 | `3e17368cb55e91e64947bd15b3bbc1da2201307036586758df9613fcd7c4530a` |
 | `docs/images/pilot.png` | 170,777 | `46f9cf9a792a43a6d9aefaac7110b859925e7a46126eda9ef77db89a4f61d79e` |
 | `docs/images/worker.png` | 220,976 | `3ed375be8f6429166fc767ef299724a81fa0dadaefae38ae8c56b6460f1c7bca` |
 | `docs/social-preview.jpg` | 236,251 | `82c3e1c400b7421ba57ac80369fbad5303f2c82fef254dc9fc66a4671cb04a64` |
@@ -116,8 +124,8 @@ models made by `build/readme-images.mjs` (crowd seed 2026).
 | --- | --- | --- | --- |
 | [three.js](https://threejs.org/) (core, GLTFLoader, OrbitControls, RoomEnvironment, BufferGeometryUtils, SkeletonUtils) | 0.187.0 | MIT | `demo/vendor/three/` (license file alongside) |
 
-No Mixamo or other third-party animation: every alien clip is hand-keyed in `build/stage_d.py`. The humans have no
-animation yet.
+No Mixamo or other third-party animation and no motion capture: every alien clip is hand-keyed in
+`build/stage_d.py`, every human clip is keyed in code in `build/humans/clips.py`.
 
 `build/humans/glb.py` (a small numpy GLB reader/writer) was written for these characters in the Opus pass (MIT, as
 the rest of the repository).
