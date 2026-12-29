@@ -44,6 +44,46 @@ export const SOFT_TISSUE_SLIDERS = ['body_weight', 'body_belly', 'body_butt', 'b
 export const FRAME_SLIDERS = ['body_muscle', 'body_chest', 'body_shoulder_width', 'body_shoulder_slope', 'body_arm_thick', 'body_leg_thick',
   'body_masculine', 'body_feminine', 'body_frame_slim', 'body_pelvis_slim', 'body_calf_slim', 'body_upperarm_slim', 'body_neck_thickness', 'body_neck_slim'];
 
+// ------------------------------------------------------------------------------------------------ soft tissue
+/**
+ * Soft-tissue (jiggle) joints in the human skeleton and how each region reads the sliders. `fat` lists the soft-tissue
+ * sliders that make a region softer (weights add up); muscle and frame sliders firm it up (see jiggleParams).
+ * limit: largest offset in metres at full softness.
+ */
+export const JIGGLE_REGIONS = {
+  belly: { joints: ['bellyJiggle'], fat: { body_weight: 0.55, body_belly: 0.9, body_waist: 0.25, body_age: 0.2 }, gain: 1.5, limit: 0.05 },
+  chest: { joints: ['leftChestJiggle', 'rightChestJiggle'], fat: { body_weight: 0.45, body_bust: 0.9, body_age: 0.15 }, gain: 1.1, limit: 0.03 },
+  glute: { joints: ['leftGluteJiggle', 'rightGluteJiggle'], fat: { body_weight: 0.5, body_butt: 0.8, body_hips: 0.35, body_age: 0.1 }, gain: 1.0, limit: 0.03 },
+  thigh: { joints: ['leftThighJiggle', 'rightThighJiggle'], fat: { body_weight: 0.6, body_hips: 0.25, body_butt: 0.15, body_age: 0.1 }, gain: 0.6, limit: 0.02 },
+  upperArm: { joints: ['leftUpperArmJiggle', 'rightUpperArmJiggle'], fat: { body_weight: 0.6, body_age: 0.25 }, gain: 0.55, limit: 0.015 },
+};
+// how much each frame slider firms the tissue (body_muscle counts most)
+const FIRM = { body_muscle: 0.8, body_arm_thick: 0.08, body_leg_thick: 0.08, body_chest: 0.06, body_frame_slim: 0.1, body_masculine: 0.05 };
+
+/**
+ * Spring parameters per soft-tissue region for a slider state (pure: same sliders and outfit = same numbers).
+ * softness = (0.1 + fat) * (1 - firmness): a heavy belly wobbles slowly and far, a muscular body stays firm.
+ * Returns { region: { softness, freq (Hz), damping (ratio), gain, limit (m) } }. Garments that hold tissue in
+ * (the vest over chest and belly, a belt over the belly) lower the limit and the gain.
+ */
+export function jiggleParams(sliders = {}, outfit = {}, strength = 1) {
+  const s = (k) => Math.max(0, Math.min(1, +sliders[k] || 0));
+  let firm = 0; for (const [k, w] of Object.entries(FIRM)) firm += w * s(k);
+  firm = Math.min(0.9, firm);
+  const vest = !!outfit?.vest, belt = !!outfit?.belt;
+  const out = {};
+  for (const [region, r] of Object.entries(JIGGLE_REGIONS)) {
+    let fat = 0; for (const [k, w] of Object.entries(r.fat)) fat += w * s(k);
+    const softness = Math.min(1.4, (0.1 + fat) * (1 - firm));
+    const t = Math.min(1, softness);
+    let limit = r.limit * Math.max(0.15, t), gain = r.gain * softness * Math.max(0, +strength || 0);
+    if (vest && (region === 'belly' || region === 'chest')) { limit *= 0.55; gain *= 0.7; }
+    if (belt && region === 'belly') { limit *= 0.85; gain *= 0.9; }
+    out[region] = { softness, freq: 7.5 + (2.4 - 7.5) * t, damping: 0.6 + (0.14 - 0.6) * t, gain, limit };
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------------------------------------ wardrobe
 // Every item fits either preset. `node` is the mesh in the GLB; `color` names the material a color picker tints.
 export const WARDROBE_SLOTS = {
@@ -103,6 +143,16 @@ export const HUMAN_PRESETS = {
     hair: { style: 'short_curly', color: '#1c1516' }, beard: 'full_short',
     outfit: { top: { item: 'polo_navy', color: '#152a4c' }, bottom: { item: 'trousers_cargo', color: '#24304a' }, vest: { item: 'vest_hivis', color: '#f2f128' }, tie: null, shoulders: null, belt: { item: 'belt_work' }, shoes: { item: 'boots_work' }, headwear: null },
   },
+};
+
+// The comparison the demo shows: the same Worker face and clothes (no vest, so the belly shows) on a heavy, soft body
+// and on a muscular, lean one. Both walk; the heavy belly wobbles, the muscular body stays firm.
+const COMPARE_OUTFIT = { top: { item: 'polo_navy', color: '#2b3a2f' }, bottom: { item: 'trousers_cargo', color: '#24304a' }, vest: null, tie: null, shoulders: null, belt: { item: 'belt_work' }, shoes: { item: 'boots_work' }, headwear: null };
+export const COMPARE_LOOKS = {
+  heavy: { ...HUMAN_PRESETS.worker, name: 'Heavy', outfit: COMPARE_OUTFIT,
+    sliders: fullSliders({ ...WORKER_SLIDERS, body_weight: 1, body_belly: 1, body_waist: 0.7, body_butt: 0.6, body_hips: 0.5, body_muscle: 0, body_chest: 0.3, body_arm_thick: 0.5, face_cheek_fullness: 0.6, body_hand_relax: 0 }) },
+  muscular: { ...HUMAN_PRESETS.worker, name: 'Muscular', outfit: COMPARE_OUTFIT,
+    sliders: fullSliders({ ...WORKER_SLIDERS, body_weight: 0, body_belly: 0, body_waist: 0, body_butt: 0.15, body_muscle: 1, body_chest: 1, body_shoulder_width: 0.8, body_arm_thick: 1, body_leg_thick: 0.6, body_hand_relax: 0 }) },
 };
 
 // Body type: a blend of existing body and face shapes, anchored on the two designed characters (no new morphs).

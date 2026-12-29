@@ -3,7 +3,7 @@ The prose (sources, licenses, what each build changed) is written by hand since 
 usage: python3 build/assets_md.py"""
 import glob, hashlib, os, re
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-files = sorted(glob.glob('dist/*.glb', root_dir=REPO)) + sorted(glob.glob('docs/images/*.png', root_dir=REPO)) + \
+files = sorted(glob.glob('dist/*.glb', root_dir=REPO)) + sorted(glob.glob('docs/images/*.png', root_dir=REPO) + glob.glob('docs/images/*.gif', root_dir=REPO)) + \
     ['docs/social-preview.jpg', 'docs/social-preview-640.jpg']
 rows = []
 for f in files:

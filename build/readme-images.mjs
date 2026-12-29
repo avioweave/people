@@ -70,7 +70,9 @@ async function shot(p, file, setup, framing = {}) {
   return info;
 }
 
-const portrait = await page(720, 960);
+const animOnly = args.includes('--anim-only');   // just the heavy-vs-muscular loop (a fresh tab)
+const portrait = await page(animOnly ? 720 : 720, animOnly ? 440 : 960);
+if (!animOnly) {
 await shot(portrait, 'alien.png', { kind: 'alien', opts: { lod: 'high', clip: 'wave', t: 0.9, shapes: { happy: 1 } } }, { yaw: 18, pitch: 6, margin: 1.15 });
 await shot(portrait, 'pilot.png', { kind: 'human', opts: { lod: 'high', preset: 'pilot' } }, { yaw: 18, pitch: 6, margin: 1.12 });
 await shot(portrait, 'worker.png', { kind: 'human', opts: { lod: 'high', preset: 'worker' } }, { yaw: 18, pitch: 6, margin: 1.12 });
@@ -90,7 +92,29 @@ await portrait.goto(`${base}/demo/render.html?w=1600&h=800`);
 await portrait.waitForFunction(() => window.ready === true, null, { timeout: 300000 });
 const wide = portrait;
 await shot(wide, 'crowd.png', { kind: 'crowd', opts: CROWD }, { yaw: 10, pitch: 11, margin: 0.86 });
-await wide.close();
+}
+const wideA = portrait;
+// heavy vs muscular, both walking: a short loop (two walk cycles at 15 fps), encoded by build/anim.py
+const A = { w: 720, h: 440, fps: 15, frames: 30 };
+if (!animOnly) {
+  await wideA.setViewportSize({ width: A.w, height: A.h });
+  await wideA.goto(`${base}/demo/render.html?w=${A.w}&h=${A.h}`);
+  await wideA.waitForFunction(() => window.ready === true, null, { timeout: 300000 });
+}
+const cmp = await shot(wideA, 'heavy-vs-muscular.png', { kind: 'compare', opts: { t: 2.2 } }, { yaw: 18, pitch: 5, margin: 1.04 });
+console.log('belly offset at the still frame: heavy', (cmp.heavy.offset * 100).toFixed(2), 'cm, muscular', (cmp.muscular.offset * 100).toFixed(3), 'cm');
+const frames = join(ROOT, '.tmp/anim');
+await mkdir(frames, { recursive: true });
+const peaks = { heavy: 0, muscular: 0 };
+for (let i = 0; i < A.frames; i++) {
+  const st = await wideA.evaluate((fps) => { window.R.step(1 / (2 * fps), 2); window.R.render(); return window.R.bellies(); }, A.fps);
+  peaks.heavy = Math.max(peaks.heavy, st.heavy); peaks.muscular = Math.max(peaks.muscular, st.muscular);
+  await wideA.locator('canvas').screenshot({ path: join(frames, `f${String(i).padStart(3, '0')}.png`) });
+}
+console.log(`heavy-vs-muscular frames: belly offset peak heavy ${(peaks.heavy * 100).toFixed(2)} cm, muscular ${(peaks.muscular * 100).toFixed(3)} cm`);
+const { execFileSync } = await import('node:child_process');
+console.log(execFileSync('python3', [join(ROOT, 'build/anim.py'), frames, join(out, 'heavy-vs-muscular.gif'), String(A.fps)]).toString().trim());
+await wideA.close();
 await browser.close();
 server?.close();
 if (errors.length) { console.log('ERRORS\n' + errors.join('\n')); process.exit(1); }

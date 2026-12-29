@@ -117,6 +117,104 @@ const items = await page.evaluate(async () => {
 const bad = items.filter((x) => !x.ok);
 check(bad.length === 0, `${items.length} item/preset combinations show and follow all sliders${bad.length ? ': ' + bad.map((b) => b.p + '/' + b.id).join(', ') : ''}`);
 
+// ---------------------------------------------------------------- 0.3.0: skeleton, clips, jiggle
+await page.evaluate(() => window.demo.human.fromJSON(window.demo.human.toJSON()));
+const rigInfo = await page.evaluate(() => { const h = window.demo.human; return { bones: h.jointNames.length, skinned: h.skinnedMeshes.length, meshes: h._mats.length, calls: h.stats().drawCalls }; });
+check(rigInfo.bones === 64 && rigInfo.skinned === rigInfo.meshes, `rigged: ${rigInfo.bones} joints, ${rigInfo.skinned} of ${rigInfo.meshes} meshes skinned, ${rigInfo.calls} draw calls`);
+check(rigInfo.calls <= 32, `draw calls for this person ${rigInfo.calls} (0.2.0: 38 to 41)`);
+// a frame of the canvas, downscaled, to compare two moments
+const grab = () => page.evaluate(() => { const c = window.demo.renderer.domElement; const x = Object.assign(document.createElement('canvas'), { width: 160, height: 90 }).getContext('2d'); x.drawImage(c, 0, 0, 160, 90); return Array.from(x.getImageData(0, 0, 160, 90).data); });
+const diff = (a, b) => { let k = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 30) k++; return k / (a.length / 4); };
+for (const clip of ['idle', 'walk', 'wave', 'sit']) {
+  await page.selectOption('#h-clip', clip);
+  const r = await page.evaluate(async (clip) => {
+    const d = window.demo, h = d.human;
+    for (let i = 0; i < 20; i++) d.render(1 / 30);
+    const q = (n) => h.bones[n].quaternion.toArray();
+    const a = { arm: q('rightUpperArm'), leg: [...q('leftUpperLeg'), ...q('spine'), ...q('head'), ...q('rightLowerArm')], hip: h.bones.root.position.toArray() };
+    for (let i = 0; i < 9; i++) d.render(1 / 30);
+    const b = { arm: q('rightUpperArm'), leg: [...q('leftUpperLeg'), ...q('spine'), ...q('head'), ...q('rightLowerArm')], hip: h.bones.root.position.toArray() };
+    const moved = Math.max(...a.arm.map((v, i) => Math.abs(v - b.arm[i])), ...a.leg.map((v, i) => Math.abs(v - b.leg[i])), ...a.hip.map((v, i) => Math.abs(v - b.hip[i])));
+    const posed = 2 * Math.acos(Math.min(1, Math.abs(b.arm[3]))) * 180 / Math.PI;
+    return { clip: h.clipName, moved, posed, finite: [...a.arm, ...b.leg, ...b.hip].every(Number.isFinite) };
+  }, clip);
+  const f1 = await grab(); await page.evaluate(() => { for (let i = 0; i < 8; i++) window.demo.render(1 / 30); }); const f2 = await grab();
+  const px = diff(f1, f2);
+  check(r.clip === clip && r.finite && r.moved > 1e-4 && r.posed > 3 && (clip === 'sit' || px > 0.0015),
+    `clip ${clip} plays from the drop-down: bones move (${r.moved.toFixed(4)}), right arm ${r.posed.toFixed(0)} deg off rest, ${(px * 100).toFixed(2)}% of pixels change in 0.27 s`);
+  if (clip === 'walk' || clip === 'sit') await page.screenshot({ path: `${out}/demo-${clip}.png` });
+}
+// jiggle toggle and strength through the UI
+await page.selectOption('#h-clip', 'walk');
+await page.evaluate(() => { const c = document.getElementById('h-jig'); c.checked = false; c.dispatchEvent(new Event('change')); const s = document.getElementById('h-jig-s'); s.value = 1.5; s.dispatchEvent(new Event('input')); });
+const jt = await page.evaluate(() => { const h = window.demo.human; for (let i = 0; i < 10; i++) window.demo.render(1 / 30); return { on: h.jiggle.enabled, strength: h.jiggle.strength, off: Math.max(...Object.values(h.jiggleStats()).map((s) => s.offset)) }; });
+check(!jt.on && jt.strength === 1.5 && jt.off === 0, `jiggle off through the UI: springs at rest (${jt.off}), strength ${jt.strength}`);
+await page.evaluate(() => { const c = document.getElementById('h-jig'); c.checked = true; c.dispatchEvent(new Event('change')); const s = document.getElementById('h-jig-s'); s.value = 1; s.dispatchEvent(new Event('input')); });
+
+// heavy vs muscular, both walking: the comparison view, and the belly joint's measured bounce
+await page.click('#compare');
+await page.waitForFunction(() => window.demo.who === 'compare' && window.demo.pair, null, { timeout: 300000 });
+const cmpLayout = await page.evaluate(() => (window.demo.render(1 / 60), { docH: document.scrollingElement.scrollHeight, winH: innerHeight, clip: document.getElementById('h-clip').value, tags: [...document.querySelectorAll('.tag')].filter((t) => !t.hidden).length }));
+const cmp = await page.evaluate(() => {
+  const { a, b } = window.demo.pair;
+  for (const h of [a, b]) { h.play('walk', { fade: 0 }); h.resetJiggleStats(); }
+  for (let i = 0; i < 240; i++) { a.update(1 / 60); b.update(1 / 60); }
+  for (const h of [a, b]) h.resetJiggleStats();
+  for (let i = 0; i < 180; i++) { a.update(1 / 60); b.update(1 / 60); }
+  return { heavy: a.jiggleStats().bellyJiggle.peak, muscular: b.jiggleStats().bellyJiggle.peak, heavyChest: a.jiggleStats().leftChestJiggle.peak,
+    aClip: a.clipName, bClip: b.clipName, pa: a.jiggleParams().belly, pb: b.jiggleParams().belly };
+});
+check(cmpLayout.docH <= cmpLayout.winH && cmpLayout.clip === 'walk' && cmpLayout.tags === 2 && cmp.aClip === 'walk' && cmp.bClip === 'walk',
+  `comparison view: both walking, 2 labels, page ${cmpLayout.docH}px of ${cmpLayout.winH}`);
+check(cmp.heavy > 0.01 && cmp.heavy > 8 * cmp.muscular,
+  `belly bounce while walking (peak over 3 s): heavy ${(cmp.heavy * 100).toFixed(2)} cm vs muscular ${(cmp.muscular * 100).toFixed(3)} cm (springs ${cmp.pa.freq.toFixed(1)} Hz / ${cmp.pb.freq.toFixed(1)} Hz)`);
+for (let i = 0; i < 6; i++) await page.evaluate(() => window.demo.render(1 / 30));
+await page.screenshot({ path: `${out}/demo-compare.png` });
+check((await page.evaluate(() => { const d = window.demo; d.render(1 / 60); return d.pair.a.root.visible && d.pair.b.root.visible && !d.human.root.visible; })), 'comparison hides the single person and shows both');
+// frame-rate independence: the same 3 s of walking at 30 and at 144 fps
+const fps = await page.evaluate(() => {
+  const h = window.demo.pair.a, out = {};
+  for (const f of [30, 60, 144]) {
+    h.setJiggle({ enabled: false }); h.setJiggle({ enabled: true }); h.play('walk', { fade: 0 }); h.action.time = 0;
+    for (let i = 0; i < f * 2; i++) h.update(1 / f);
+    h.resetJiggleStats();
+    for (let i = 0; i < f * 3; i++) h.update(1 / f);
+    out[f] = h.jiggleStats().bellyJiggle.peak;
+  }
+  return out;
+});
+const spread = Math.max(...Object.values(fps)) / Math.min(...Object.values(fps));
+check(spread < 1.2, `frame-rate independent: heavy belly peak ${Object.entries(fps).map(([f, v]) => `${f} fps ${(v * 100).toFixed(2)} cm`).join(', ')} (spread ${((spread - 1) * 100).toFixed(1)}%)`);
+// 60 s at extreme sliders (all 0, all 1, heavy + strength 2, random): no NaN, offsets within limits
+const ext = await page.evaluate(async () => {
+  const { loadHuman, SLIDER_NAMES, JIGGLE_REGIONS } = await import(new URL('src/index.js', location.href).href);
+  const h = await loadHuman({ lod: 'medium' });
+  const sets = { zero: Object.fromEntries(SLIDER_NAMES.map((k) => [k, 0])), one: Object.fromEntries(SLIDER_NAMES.map((k) => [k, 1])),
+    heavy: { body_weight: 1, body_belly: 1, body_bust: 1, body_butt: 1, body_hips: 1, body_waist: 1, body_age: 1, body_muscle: 0 } };
+  const res = {};
+  for (const [name, s] of Object.entries(sets)) {
+    h.setSliders(Object.fromEntries(SLIDER_NAMES.map((k) => [k, 0]))); h.setSliders(s); h.setJiggle({ enabled: true, strength: 2 });
+    let bad = 0, maxOff = 0, t = 0;
+    const clips = ['walk', 'wave', 'sit', 'idle'];
+    for (let i = 0; i < 3600; i++) {
+      if (i % 900 === 0) h.play(clips[(i / 900) | 0]);
+      const dt = i % 7 === 0 ? 1 / 30 : (i % 3 === 0 ? 1 / 144 : 1 / 60); t += dt;
+      h.update(dt);
+      if (i % 60 === 0) {
+        for (const b of h.skeleton.bones) if (!b.matrixWorld.elements.every(Number.isFinite)) bad++;
+        for (const st of Object.values(h.jiggleStats())) maxOff = Math.max(maxOff, st.offset);
+      }
+    }
+    res[name] = { bad, maxOff, t };
+  }
+  return { res, limit: Math.max(...Object.values(JIGGLE_REGIONS).map((r) => r.limit)) };
+});
+check(Object.values(ext.res).every((r) => r.bad === 0 && r.maxOff <= ext.limit + 1e-6 && r.t > 55),
+  `60+ s of clips at extreme sliders (mixed 30/60/144 fps, strength 2): ${Object.entries(ext.res).map(([k, r]) => `${k} NaN ${r.bad}, max offset ${(r.maxOff * 100).toFixed(1)} cm`).join('; ')}`);
+await page.click('#compare');
+await page.waitForFunction(() => window.demo.who === 'worker', null, { timeout: 300000 });
+check(!(await page.evaluate(() => window.demo.pair.a.root.visible)), 'Back to one person: the pair is hidden again');
+
 // level of detail switch keeps the look
 await page.click('#lods button:nth-child(3)');
 await page.waitForFunction(() => /low detail/.test(document.getElementById('status').textContent), null, { timeout: 120000 });
