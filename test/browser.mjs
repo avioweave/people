@@ -89,7 +89,7 @@ check(phaseDiff > 0.0003, `left and right tips differ (mean |L-R| ${(phaseDiff *
 const offLag = await page.evaluate(() => { const d = window.demo; d.char.jiggle.enabled = false; d.setClip('walk'); for (let i = 0; i < 30; i++) d.render(1 / 60); const v = Math.max(...d.char.tipStats().map((x) => x.lag)); d.char.jiggle.enabled = true; return v; });
 check(offLag < 0.002, `springs off: tips follow the head (lag ${(offLag * 100).toFixed(2)} cm)`);
 // a still for the record
-await page.evaluate(() => { const d = window.demo; d.setClip('idle'); d.camera.position.set(0.9, 0.85, 2.2); d.camera.lookAt(0, 0.5, 0); d.char.root.position.set(0, 0, 0); d.char.root.rotation.set(0, 0, 0); d.char.setShape('happy', 1); for (let i = 0; i < 30; i++) d.render(1 / 60); });
+await page.evaluate(() => { const d = window.demo; d.setClip('idle'); d.camera.position.set(0.9, 0.85, 2.2); d.controls.target.set(0, 0.5, 0); d.char.root.position.set(0, 0, 0); d.char.root.rotation.set(0, 0, 0); d.char.setShape('happy', 1); for (let i = 0; i < 30; i++) d.render(1 / 60); });
 await page.screenshot({ path: `${out}/demo.png` });
 check(errors.length === 0, `console errors: ${errors.length}${errors.length ? ' ' + errors.slice(0, 3).join(' | ') : ''}`);
 writeFileSync(`${out}/result.json`, JSON.stringify({ fail, errors, walkPeak, idleDroop: base, settleOverDroop: end, phaseDiff, strip }, null, 1));
