@@ -1,5 +1,5 @@
 {
-  "name": "@lewismoten/avioweave-people",
+  "name": "@avioweave/people",
   "version": "0.3.0",
   "description": "AvioWeave People (working name): three.js characters for the AvioWeave family. The rigged Saucer Academy alien (VRM-named humanoid rig, ARKit 52 + speech shapes, spring antennae, hand-keyed clips), plus customizable, rigged humans (Pilot, Worker, random people and crowds from a seed) on one shared body with 83 shape sliders, interchangeable clothing, idle/walk/wave/sit clips and soft-tissue jiggle scaled by body fat.",
   "type": "module",
@@ -52,7 +52,13 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/lewismoten/avioweave-people.git"
+    "url": "git+https://github.com/avioweave/people.git"
   },
-  "homepage": "https://lewismoten.github.io/avioweave-people/"
+  "homepage": "https://avioweave.github.io/people/",
+  "bugs": {
+    "url": "https://github.com/avioweave/people/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

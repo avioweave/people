@@ -5,12 +5,12 @@ of open-source libraries that connects physical flight simulator hardware to web
 cockpit integration without manufacturer-specific desktop software. AvioWeave People holds AvioWeave's own
 characters: pilots, crew and passengers, free to drop into your own three.js games and demos.
 
-**See the family together:** [AvioWeave Sim](https://github.com/lewismoten/avioweave-sim) is a browser sim where you drive and fly a real county (Warren County, Virginia). Live demo: https://lewismoten.github.io/avioweave-sim/
+**See the family together:** [AvioWeave Sim](https://github.com/avioweave/sim) is a browser sim where you drive and fly a real county (Warren County, Virginia). Live demo: https://avioweave.github.io/sim/ All AvioWeave libraries: https://github.com/avioweave and https://avioweave.github.io/
 
 > **Working name.** "AvioWeave People" and the character names below are working names until they are confirmed. The
 > package name and the code may change with them.
 
-**Live demo:** https://lewismoten.github.io/avioweave-people/ (any browser with WebGL). Links to a person work too:
+**Live demo:** https://avioweave.github.io/people/ (any browser with WebGL). Links to a person work too:
 `#alien`, `#pilot`, `#worker`, `#random=<seed>`, `#compare` (heavy vs muscular, both walking).
 
 Plain JavaScript modules, no build step. [three.js](https://threejs.org/) is the only thing it needs (a peer
@@ -26,12 +26,12 @@ dependency: you bring your own copy).
 | `random` | **Anyone** | Any person from a seed: body, face, skin, eyes, hair and clothes. Same seed, same person. | 0.2.0, rigged in 0.3.0 |
 
 <p>
-<a href="https://lewismoten.github.io/avioweave-people/#alien"><img src="docs/images/alien.png" width="260" alt="The Saucer Academy alien waving, smiling, in its navy flight suit with orange trim."></a>
-<a href="https://lewismoten.github.io/avioweave-people/#pilot"><img src="docs/images/pilot.png" width="260" alt="The Pilot standing in an A-pose: white shirt, navy tie and trousers, headset, dark hair in a low bun."></a>
-<a href="https://lewismoten.github.io/avioweave-people/#worker"><img src="docs/images/worker.png" width="260" alt="The Worker standing in an A-pose: navy polo, yellow hi-vis vest, cargo trousers, boots, short curls and a beard."></a>
+<a href="https://avioweave.github.io/people/#alien"><img src="docs/images/alien.png" width="260" alt="The Saucer Academy alien waving, smiling, in its navy flight suit with orange trim."></a>
+<a href="https://avioweave.github.io/people/#pilot"><img src="docs/images/pilot.png" width="260" alt="The Pilot standing in an A-pose: white shirt, navy tie and trousers, headset, dark hair in a low bun."></a>
+<a href="https://avioweave.github.io/people/#worker"><img src="docs/images/worker.png" width="260" alt="The Worker standing in an A-pose: navy polo, yellow hi-vis vest, cargo trousers, boots, short curls and a beard."></a>
 </p>
 
-[![A crowd of 24 random people made from seed 2026: different body types, skin tones, hair and clothing.](docs/images/crowd.png)](https://lewismoten.github.io/avioweave-people/#random=2026)
+[![A crowd of 24 random people made from seed 2026: different body types, skin tones, hair and clothing.](docs/images/crowd.png)](https://avioweave.github.io/people/#random=2026)
 
 The crowd above is `makeCrowd({ seed: 2026, count: 24, spacing: 1.3, lod: 'low' })`. All four pictures are rendered by a
 script from fixed seeds, so they can be made again whenever the models improve: `npm run images` (needs
@@ -131,7 +131,7 @@ dropped, vertex colors); with `bake: false` every member is a live `Human`.
 
 ### Skeleton, clips and jiggle (0.3.0)
 
-[![The same worker twice, walking side by side: on the left a heavy, soft body whose belly bounces with each step, on the right a muscular body that stays firm.](docs/images/heavy-vs-muscular.gif)](https://lewismoten.github.io/avioweave-people/#compare)
+[![The same worker twice, walking side by side: on the left a heavy, soft body whose belly bounces with each step, on the right a muscular body that stays firm.](docs/images/heavy-vs-muscular.gif)](https://avioweave.github.io/people/#compare)
 
 *Heavy vs muscular, both walking (`#compare` in the demo). Same face and clothes; the belly joint's measured bounce
 over 3 s of walking is 3.4 cm on the heavy body and 0.002 cm on the muscular one.*
@@ -253,7 +253,7 @@ The live crowd is bound by its draw calls (about 23 per person at Low); use the 
 { "imports": {
   "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
   "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/",
-  "avioweave-people": "https://lewismoten.github.io/avioweave-people/src/index.js"
+  "avioweave-people": "https://avioweave.github.io/people/src/index.js"
 } }
 </script>
 <script type="module">
