@@ -91,23 +91,6 @@ def morph_acc(delta, eps, soft=0.0):
     return a
 
 
-# ---------------------------------------------------------------- lower-lid inner corners that poked out beside the mouth
-for m in J["meshes"]:
-    if m["name"] != "Eyelids":
-        continue
-    for p in m["primitives"]:
-        if J["materials"][p["material"]]["name"] != "SA_Skin":
-            continue
-        a = p["attributes"]["POSITION"]
-        P = read_acc(a).astype(np.float32).copy()
-        bad = (P[:, 1] < 0.65) & (P[:, 2] > 0.205)
-        if bad.any():
-            P[bad, 2] = 0.205
-            acc = dict(J["accessors"][a]); acc.pop("byteOffset", None); acc.pop("sparse", None)
-            acc["bufferView"] = add_view(P.tobytes(), 34962); acc["min"] = P.min(0).tolist(); acc["max"] = P.max(0).tolist()
-            J["accessors"].append(acc); p["attributes"]["POSITION"] = len(J["accessors"]) - 1
-            print("tucked", int(bad.sum()), "lower-lid verts")
-
 # ---------------------------------------------------------------- the green body sits 4 mm inside the suit (no poke-through when posed)
 for m in J["meshes"]:
     if m["name"] != "Body":
@@ -125,24 +108,58 @@ for m in J["meshes"]:
         print("body inset", int(under.sum()), "verts")
 
 # ---------------------------------------------------------------- morph targets
+# Normal morphs are recomputed from the morphed geometry (v0.1.1): the same area-weighted normal is computed for the
+# rest and for each target, and the target ships the difference. Untouched vertices get exactly zero, so there is
+# no cut-off seam; moved skin (open mouth, cheeks, chin) shades like the sculpt instead of keeping rest normals.
+NORMAL_MESHES = {"Head", "Eyes", "Irises", "Eyelids"}
+NEPS = 0.012      # normal deltas smaller than this are dropped (under 0.7 degree: invisible)
+
+
+def vertex_normals(Pall, Iall, key):
+    fn = np.cross(Pall[Iall[:, 1]] - Pall[Iall[:, 0]], Pall[Iall[:, 2]] - Pall[Iall[:, 0]])
+    acc = np.zeros((key.max() + 1, 3))
+    for k in range(3):
+        np.add.at(acc, key[Iall[:, k]], fn)
+    n = acc[key]
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
 before = len(B)
+nbytes = 0
 for m in J["meshes"]:
-    keep_normals = m["name"] == "Head" and bool(os.environ.get("NORMAL_MORPHS"))   # off: rest normals blend cleaner (no seams) and save ~0.6 MB
-    for p in m["primitives"]:
-        if "targets" not in p:
-            continue
+    prims = [p for p in m["primitives"] if "targets" in p]
+    if not prims:
+        continue
+    nt_count = len(prims[0]["targets"])
+    Ps = [read_acc(p["attributes"]["POSITION"]).astype(np.float64) for p in prims]
+    Ds = [[read_acc(t["POSITION"]).astype(np.float64) for t in p["targets"]] for p in prims]
+    want_n = m["name"] in NORMAL_MESHES
+    if want_n:
+        offs = np.cumsum([0] + [len(P) for P in Ps])
+        Pall = np.vstack(Ps)
+        Iall = np.vstack([read_acc(p["indices"]).reshape(-1, 3).astype(np.int64) + offs[k] for k, p in enumerate(prims)])
+        Dall = [np.vstack([Ds[k][t] for k in range(len(prims))]) for t in range(nt_count)]
+        # weld: same rest position AND same displacement in every target (upper/lower lips stay apart)
+        sig = np.hstack([Pall] + [Pall + D for D in Dall])
+        _, key = np.unique(np.round(sig, 6), axis=0, return_inverse=True)
+        key = key.reshape(-1)
+        N0 = vertex_normals(Pall, Iall, key)
+    for k, p in enumerate(prims):
         nt = []
-        for t in p["targets"]:
+        for ti, t in enumerate(p["targets"]):
             out = {}
-            pos = read_acc(t["POSITION"])
-            J["accessors"].append(morph_acc(pos, 4e-5)); out["POSITION"] = len(J["accessors"]) - 1
-            if keep_normals and "NORMAL" in t and np.abs(pos).max() > 0.006 and not os.environ.get("NO_NMORPH"):
-                nrm = read_acc(t["NORMAL"])
-                if np.abs(pos).max() == 0:
-                    nrm[:] = 0
-                J["accessors"].append(morph_acc(nrm, 0.004, soft=0.03)); out["NORMAL"] = len(J["accessors"]) - 1
+            pos = Ds[k][ti]
+            J["accessors"].append(morph_acc(pos, 8e-5)); out["POSITION"] = len(J["accessors"]) - 1
+            if want_n and np.abs(Dall[ti]).max() > 1e-4:
+                Nt = vertex_normals(Pall + Dall[ti], Iall, key)
+                dn = (Nt - N0)[offs[k]:offs[k + 1]]
+                skip = (m["name"] == "Eyelids" and J["materials"][p["material"]]["name"] == "SA_Brow") or np.abs(Dall[ti]).max() < 0.009
+                if not skip and np.abs(dn).max() >= NEPS:
+                    J["accessors"].append(morph_acc(dn, NEPS)); out["NORMAL"] = len(J["accessors"]) - 1
+                    nbytes += int((np.abs(dn).max(1) >= NEPS).sum()) * 14
             nt.append(out)
         p["targets"] = nt
+print("normal morph bytes ~%.2f MB" % (nbytes / 1e6))
 
 # ---------------------------------------------------------------- animations: physics owns antennae/ears; drop rest-pose channels
 for an in J.get("animations", []):
@@ -209,7 +226,7 @@ _mi = {m["name"]: i for i, m in enumerate(J["materials"])}
 if "SA_Mouth" in _mi and "SA_Skin" in _mi:
     import copy
     lip = copy.deepcopy(J["materials"][_mi["SA_Skin"]]); lip["name"] = "SA_Lip"
-    lip.setdefault("pbrMetallicRoughness", {})["baseColorFactor"] = [0.30, 0.10, 0.14, 1]   # same as the painted mouth line
+    lip.setdefault("pbrMetallicRoughness", {})["baseColorFactor"] = [0.08, 0.015, 0.025, 1]   # inner lip: the closed-mouth slit and the lip roll
     lip["pbrMetallicRoughness"].pop("baseColorTexture", None)
     J["materials"].append(lip)
     for m in J["meshes"]:
@@ -227,6 +244,13 @@ for mat in J["materials"]:
         ex["KHR_materials_unlit"] = {}
         mat["pbrMetallicRoughness"] = {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0, "roughnessFactor": 1}
         mat.pop("emissiveFactor", None)
+    if mat["name"] == "SA_Lip":        # matte: no sheen inside the closed-mouth slit
+        mat["pbrMetallicRoughness"].pop("metallicRoughnessTexture", None)
+        mat["pbrMetallicRoughness"]["roughnessFactor"] = 1.0; mat["pbrMetallicRoughness"]["metallicFactor"] = 0.0
+        mat.pop("normalTexture", None)
+    if mat["name"] == "SA_Mouth":      # warm dark pink-red cavity (Astra's open smile), never black
+        mat["pbrMetallicRoughness"]["baseColorFactor"] = [0.20, 0.035, 0.05, 1]
+        mat["pbrMetallicRoughness"]["roughnessFactor"] = 0.55
     if mat["name"] == "SA_Cornea":
         mat["pbrMetallicRoughness"]["baseColorFactor"] = [1, 1, 1, 0.06]
     if not ex:

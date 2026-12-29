@@ -1,6 +1,6 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><title>academy-alien proof render</title>
-<style>html,body{margin:0;background:#d6d9e0;overflow:hidden}canvas{display:block}</style>
+<style>html,body{margin:0;background:#1b3a52;overflow:hidden}canvas{display:block}</style>
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head><body>
 <script type="module">
@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { applyShape } from '../src/index.js';
 const q = new URLSearchParams(location.search);
 const W = +(q.get('w') || 1024), H = +(q.get('h') || 1536);
 const view = q.get('view') || 'front';
@@ -17,23 +18,23 @@ renderer.setPixelRatio(1); renderer.setSize(W, H);
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(q.get('bg') ? '#' + q.get('bg') : '#d6d9e0');
+scene.background = new THREE.Color(q.get('bg') ? '#' + q.get('bg') : '#1b3a52');
 const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.9;
 const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(-1.2, 2.2, 2.5); scene.add(key);
 const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(1.5, 1, 1); scene.add(fill);
-const rim = new THREE.DirectionalLight(0xffffff, 0.6); rim.position.set(0, 2, -2.5); scene.add(rim);
+const rim = new THREE.DirectionalLight(0xcfe4ff, 1.1); rim.position.set(0.6, 2.0, -2.6); scene.add(rim);   // same rim as the demo
 // framing: full body = the A-pose sheets (ground at 1331 px, head top at 285 px of 1536);
 // head = the head sheets (head top at 295 px, head width 820 px of 1254)
-const HEAD_TOP = +(q.get('headtop') || 0.914), HEAD_W = +(q.get('headw') || 0.492);
+const HEAD_TOP = +(q.get('headtop') || 0.914), HEAD_W = +(q.get('headw') || 0.441);   // v0.1.1: measured so the dome-to-collar height matches the head sheets
 let cam;
 if (q.get('span')) {
   const span = +q.get('span'), w = span, h = span * H / W;
   cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 20);
-  cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || 0.7), 0);
+  cam.position.set(+(q.get('cx') || 0), +(q.get('cy') || 0.7), +(q.get('cz') || 0));
 } else if (view.startsWith('head') || view === 'face') {
-  const ppm = 820 / HEAD_W, w = W / ppm, h = H / ppm, cy = HEAD_TOP - (H / 2 - 295 * H / 1254) / ppm;
+  const ppm = 820 / HEAD_W, w = W / ppm, h = H / ppm, cy = HEAD_TOP - (H / 2 - 283 * H / 1254) / ppm;
   cam = new THREE.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 0.01, 20);
   cam.position.set(0, cy, 0);
 } else {
@@ -50,7 +51,7 @@ const root = gltf.scene; scene.add(root);
 window.gltf = gltf;
 const morphs = (q.get('morph') || '').split(',').filter(Boolean).map((s) => s.split(':'));
 root.traverse((o) => {
-  if (o.isMesh && o.morphTargetDictionary) for (const [n, v] of morphs) { const i = o.morphTargetDictionary[n]; if (i !== undefined) o.morphTargetInfluences[i] = +v; }
+  if (o.isMesh && o.morphTargetDictionary) for (const [n, v] of morphs) applyShape(o, o.morphTargetDictionary, o.morphTargetInfluences, n, +v);   // in-between keys played like src/index.js
   if (o.isMesh && o.material && o.material.transparent) o.renderOrder = o.name.includes('High') ? 3 : 2;
   if (o.isMesh && q.get('hide') && (q.get('hide').split(',').includes(o.name) || q.get('hide').split(',').includes(o.parent?.name))) o.visible = false;
 });
@@ -58,6 +59,12 @@ if (q.get('clip')) {
   const mixer = new THREE.AnimationMixer(root);
   const clip = gltf.animations.find((a) => a.name === q.get('clip'));
   if (clip) { mixer.clipAction(clip).play(); mixer.setTime(+(q.get('t') || 0)); }
+}
+// eyeaim=yaw,pitch (degrees): turn both eye bones about the head's axes (bone-aim checks)
+if (q.get('eyeaim')) {
+  const [yw, pt] = q.get('eyeaim').split(',').map((x) => THREE.MathUtils.degToRad(+x));
+  const qa = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pt, yw, 0, 'YXZ'));
+  for (const n of ['leftEye', 'rightEye']) { const b = root.getObjectByName(n); if (b) b.quaternion.premultiply(qa); }
 }
 renderer.render(scene, cam);
 window.ready = true;

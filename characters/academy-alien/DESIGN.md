@@ -26,7 +26,7 @@ y 1331 px) and from Astra 6.3's base mesh, which Lewis chose as the starting poi
 | upper legs | (±0.087, 0.235, 0) → knees (±0.095, 0.135) → ankles (±0.105, 0.052) |
 | shoulders / upper arms | (±0.10, 0.442) → elbows (±0.181, 0.379) → wrists (±0.262, 0.316) |
 | neck / head | 0.45 / 0.50; jaw pivot (0, 0.655, 0.02) |
-| eyes | (±0.059, 0.701, 0.164) (eye-lens centre of rotation) |
+| eyes | (±0.0745, 0.7075, 0.1507) (eyeball sphere centre, radius 86.8 mm; v0.1.1) |
 | antenna stalks | (±0.059, 0.876) → (±0.144, 1.023); ball centre (±0.18, 1.00) |
 | mouth line | y 0.630, half-width 0.046 |
 

@@ -1,6 +1,6 @@
 # AvioWeave People
 
-![AvioWeave People](docs/social-preview-640.jpg)
+<a href="https://lewismoten.github.io/avioweave-people/"><img src="docs/social-preview.jpg" width="640" height="320" alt="AvioWeave People: From browser to cockpit. The Saucer Academy alien waving between a pilot and a ground-crew worker."></a>
 
 AvioWeave People. Part of the AvioWeave family of browser-based flight simulator projects. AvioWeave is a collection
 of open-source libraries that connects physical flight simulator hardware to web browsers, enabling cross-platform
@@ -19,7 +19,7 @@ dependency: you bring your own copy).
 
 | Id | Name (working name) | What it is | Status |
 | --- | --- | --- | --- |
-| `academy-alien` | **Saucer Academy alien** | **Made-up fun:** the friendly cartoon alien who flies the saucer in Ground School's bonus saucer courses. Chibi (about 2.5 heads tall, 1.02 m to the antenna tips), mint-green, big glossy eyes, pointed ears, two ball-tipped antennae, navy flight suit with orange trim. Rigged (VRM 1.0 humanoid names), 69 face shapes (ARKit 52, speech, expressions), eyes that aim, lively spring antennae, eight hand-keyed clips, outfit as separate meshes, runtime colours, three levels of detail. | Ready (0.1.0) |
+| `academy-alien` | **Saucer Academy alien** | **Made-up fun:** the friendly cartoon alien who flies the saucer in Ground School's bonus saucer courses. Chibi (about 2.5 heads tall, 1.02 m to the antenna tips), mint-green, big glossy eyes, pointed ears, two ball-tipped antennae, navy flight suit with orange trim. Rigged (VRM 1.0 humanoid names), 69 face shapes (ARKit 52, speech, expressions), eyes that aim, lively spring antennae, eight hand-keyed clips, outfit as separate meshes, runtime colours, three levels of detail. | Ready (0.1.1) |
 
 [![A-pose](docs/proof/a-pose-front.png)](https://lewismoten.github.io/avioweave-people/)
 [![Waving](docs/proof/wave-happy.png)](https://lewismoten.github.io/avioweave-people/)
@@ -31,7 +31,8 @@ dependency: you bring your own copy).
 | Files | `dist/academy-alien.glb` (high, 74k triangles), `dist/academy-alien-medium.glb` (46k), `dist/academy-alien-low.glb` (29k); every level has the full rig, shapes, springs and clips |
 | Skeleton | 56 joints. VRM 1.0 humanoid names (hips … head, jaw, eyes, arms, legs, thumb + three fingers per hand: index, middle, little; no ring finger, two segments per finger), plus antenna chains (3 stalk joints + the ball tip) and ear chains. Maps to Mixamo, UE5, Unity and Rigify names in [`character.json`](characters/academy-alien/character.json). At most 4 influences per vertex. Rest pose: A-pose. |
 | Face | 69 morph targets on the head, lids, brows, eyes, teeth, tongue and mouth: all 52 ARKit names (Apple's exact spelling), speech `REST MBP A E O OO FV TH L SSH R W`, expressions `happy` (the reference's big open smile) `surprised curious sad blink`. The rest face is neutral with the mouth closed. |
-| Eyes | `leftEye`/`rightEye` bones aim the eyes (`character.lookAt(point)`); the `eyeLook*` shapes slide the irises too. |
+| Eyes | Each eye (eyeball, iris, cornea, catchlights) is one rigid ball on its `leftEye`/`rightEye` bone, pivot at the ball's centre: `character.lookAt(point)` turns the bones, the `eyeLook*` shapes turn the same ball. Lids slide on shells outside the ball. |
+| In-between keys | Blinks and squints have extra targets on the `Eyelids` mesh (`eyeBlinkLeft@12`, `@25`, `@50`, `@75` …) so a half-closed lid follows its arc over the ball. `setShape()` plays them for you; in your own player use the exported `applyShape(mesh, dict, influences, name, value)`. |
 | Springs | `VRMC_springBone` in the GLB: antennae are a personality feature (lag, overshoot and wobble that settles in about a second, left and right tuned differently so they never move as a mirrored pair), ears are subtle, one head collider. Nothing keys the antennae: in the walk they bounce from the body and head bob alone. |
 | Clips | `idle` (breathing, weight shift), `walk` (in place, about 0.42 m/s), `walkStop`, `hop`, `wave`, `point`, `talk` (jaw, nods, small gestures), `sit` (pilot seat: the seat contact lands on the model origin) |
 | Anchors | `seat`, `handSocket_L`, `handSocket_R`, `headTop`, `lookTarget` (empty nodes in the skeleton) |
@@ -104,11 +105,14 @@ Lewis's machine. `build/release.sh` runs Blender 4.5 LTS headless and scripted, 
 | --- | --- | --- |
 | A | `build/stage_a.py` | clean-up, new hands, head re-topology with the closed mouth, eyes, face texture |
 | B | `build/stage_b.py` | skeleton and weights |
-| C | `build/stage_c.py` | 69 shape keys (`happy` = Astra's sculpted smile) |
+| C | `build/stage_c.py` | 69 shape keys (`happy` = Astra's sculpted smile) plus lid in-between keys |
 | D | `build/stage_d.py` | hand-keyed clips |
 | post | `build/post.py` | GLB clean-up, WebP textures, springs, anchors, metadata |
 
-Checks: `node test/browser.mjs <url>` (demo: loads, clips, sliders, springs during a walk, no console errors),
+Checks: `python3 test/rig_checks.py dist/academy-alien.glb` (numeric: cuffs keep their distance to the wrist in every
+clip, the eye stack is one rigid ball with nothing clipping at eyeLook 1 or bone-aim extremes, no lid dips into the
+eyeball for any eye shape at 0 to 1 alone or with eyeLook, the tongue never passes through the skin),
+`node test/browser.mjs <url>` (demo: loads, clips, sliders, springs during a walk, no console errors),
 `node test/rig-studio.mjs` (the snapshot in Rig Studio plays the clips and its springs swing), `build/proof.sh`
 (comparison sheets against the private references; they stay private).
 
@@ -117,7 +121,7 @@ Proof from the 0.1.0 build: [walk then stop, antenna tip lag](docs/proof/walk-st
 
 ## Later
 
-- Second Life / Bento export (not in 0.1.0).
+- Second Life / Bento export (not in 0.1.1).
 - Ring finger and distal finger bones if a pipeline needs five-finger hands (the alien has four digits by design).
 
 ## Credits and licence

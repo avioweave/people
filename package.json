@@ -1,6 +1,6 @@
 {
   "name": "@lewismoten/avioweave-people",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AvioWeave People (working name): AvioWeave's own rigged three.js characters. First: the Saucer Academy alien, a made-up cartoon pilot with a VRM-named humanoid rig, ARKit 52 + speech + expression shapes, spring antennae, hand-keyed clips and separate outfit meshes. Part of the AvioWeave family.",
   "type": "module",
   "main": "src/index.js",

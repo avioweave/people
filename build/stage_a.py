@@ -21,6 +21,8 @@ HC = np.array([0.0, 0.698, 0.004])
 MOUTH_Y = 0.630
 MOUTH_HALF = 0.046
 HEAD_LODS = {"high": (100, 76), "medium": (64, 50), "low": (40, 32)}
+LIP_BAND = 0.0085       # rad: rows at PHI_M +- LIP_BAND hug the lip edge
+LIP_GAP = 0.0010        # m: each lip sits this far off the mouth line at rest (centre)
 
 scene = bpy.context.scene
 
@@ -66,6 +68,27 @@ Vs, Ts = mesh_tris_g(head_src, {"SA_Skin"})
 Vm, Tm = mesh_tris_g(head_src, {"SA_Mouth"})
 BVH_SKIN = bvh_of([(Vs, Ts)])
 
+# ears tilted up 30 deg (side view vs the sheets: about 60 deg above horizontal): bend about where each ear leaves the skin, base stays put
+EAR_TILT = np.radians(30.0)
+ear_tilt = {}
+for nm in ("Ear.L", "Ear.R"):
+    o = OB[nm]; P = obj_verts_g(o)
+    out = np.zeros(len(P))
+    for i_, p_ in enumerate(P):
+        d_ = p_ - HC; L_ = np.linalg.norm(d_)
+        q_, dist_ = ray_g(BVH_SKIN, HC, d_ / L_, 1.0)
+        out[i_] = L_ - (dist_ if q_ is not None else L_)
+    piv = P[np.abs(out) < 0.003].mean(0)
+    w = smoothstep(0.0, 0.02, out)
+    Q = P - piv
+    ang = EAR_TILT * w
+    c_, s_ = np.cos(ang), np.sin(ang)
+    P2 = np.stack([Q[:, 0], Q[:, 1] * c_ - Q[:, 2] * s_, Q[:, 1] * s_ + Q[:, 2] * c_], 1) + piv
+    set_verts_g(o, P2)
+    ear_tilt[nm] = dict(pivot=piv.tolist(), deg=30.0)
+    print("ear tilt", nm, "pivot", piv)
+json.dump(ear_tilt, open(os.path.join(REPO, ".tmp", "ear_tilt.json"), "w"), indent=1)
+
 
 # ---------------------------------------------------------------- head
 def ray_r(D):
@@ -109,6 +132,12 @@ def build_head(NU, NV):
     th = (u - 0.5) * 2 * np.pi; ph = (v - 0.5) * np.pi
     rm = int(np.argmin(np.abs(ph[1:-1] - PHI_M))) + 1
     ph[rm] = PHI_M; v[rm] = PHI_M / np.pi + 0.5
+    # two rows hugging the lip line: the painted mouth line lives only between them, so an opening mouth carries
+    # a thin dark rim at the lip edge instead of stretching the line into an outline around the opening
+    ph = np.sort(np.concatenate([ph, [PHI_M - LIP_BAND, PHI_M + LIP_BAND]]))
+    v = ph / np.pi + 0.5
+    NV = len(ph) - 1
+    rm = int(np.argmin(np.abs(ph - PHI_M)))
     TH, PH = np.meshgrid(th, ph)
     D = sph(TH, PH).reshape(-1, 3)
     R = ray_r(D).reshape(NV + 1, NU + 1)
@@ -157,8 +186,11 @@ def build_head(NU, NV):
         side.append(-1.0); tag.append("lip")
         side[idx(rm, c)] = 1.0; tag[idx(rm, c)] = "lip"
     tag[idx(rm, c0)] = "corner"; tag[idx(rm, c1)] = "corner"
+    # v0.1.1: the closed mouth line is geometry, not paint: the lips rest 1.2 mm apart in the middle (tapering to
+    # the corners) over a dark inner lip that meets behind them, so an opening mouth has no painted outline
     for c in range(c0 + 1, c1):
-        g = 0.0
+        t = th[c] / thc
+        g = LIP_GAP * np.sqrt(max(0.0, 1 - t * t))
         V[idx(rm, c)] = V[idx(rm, c)] + np.array([0, g, 0]); V[low[c]] = V[low[c]] - np.array([0, g, 0])
     F = []
     for r in range(NV):
@@ -169,14 +201,14 @@ def build_head(NU, NV):
             F += [[a, e, b], [a, d, e]]
     loop = [idx(rm, c0)] + [idx(rm, c) for c in range(c0 + 1, c1)] + [idx(rm, c1)] + [low[c] for c in range(c1 - 1, c0, -1)]
     loop_side = [0.0] + [1.0] * (c1 - c0 - 1) + [0.0] + [-1.0] * (c1 - c0 - 1)
-    depth = [0.0, 0.0035, 0.008]
-    gap = [0.0, 0.0018, 0.0042]
+    depth = [0.0, 0.0035, 0.010, 0.018]
+    gap = [0.0, -LIP_GAP * 1.02, 0.0042, 0.0065]   # first ring meets its partner behind the lips: a dark slit at rest, and an open lip rolls inward
     rings = [loop]
     for k in range(1, len(depth)):
         ring = []
         for i, vi in enumerate(loop):
             p = np.array(V[vi], float); q = p.copy()
-            q[2] -= depth[k]; q[0] *= (1 - 0.05 * k)
+            q[2] -= depth[k]; q[0] *= (1 - 0.015 * k)   # v0.1.1: the sleeve stays wide so the open corners show it, not the inside of the head
             w = max(0.0, 1 - abs(p[0]) / (MOUTH_HALF * 1.1)) ** 0.5
             q[1] += gap[k] * loop_side[i] * w
             ring.append(len(V)); V.append(q); UV.append(np.array(UV[vi], float)); weld.append(nxt); nxt += 1
@@ -249,9 +281,12 @@ def face_texture(info, size=2048, strength=0.85):
     rgb = srgb(lin(skin) * (1 - m) + lin(bcol) * m)
     thc = info["thc"]; phm = info["phi_m"]
     tt = np.clip(np.abs(THg) / thc, 0, 1.2)
-    width = 0.0105 * np.clip(1 - tt ** 4, 0.25, 1)
-    line = np.exp(-((PHg - phm) / width) ** 2) * (np.abs(THg) < thc * 1.04) * (np.cos(THg) > 0)
+    width = 0.0066 * np.clip(1 - tt ** 4, 0.25, 1)
+    dph = np.abs(PHg - phm)
+    edge = np.clip((LIP_BAND - dph) / (0.3 * LIP_BAND), 0, 1)       # nothing outside the lip band rows
+    line = np.exp(-(dph / width) ** 4) * edge * (np.abs(THg) < thc * 1.04) * (np.cos(THg) > 0)
     mc = np.array([0.30, 0.10, 0.14])
+    line = line * 0.0     # v0.1.1: no painted mouth line (the slit is geometry)
     rgb = rgb * (1 - 0.95 * line[..., None]) + mc * 0.95 * line[..., None]
     img = np.dstack([rgb, a[..., None]])
     out = bpy.data.images.new("face_2048", size, size, alpha=True)
@@ -384,22 +419,110 @@ def disc_patch(em, name, r, off, mat, nr=8, na=40, bulge=0.0, center=(0, 0)):
     return p
 
 
+# ---------------------------------------------------------------- the eye as one rigid ball (v0.1.1)
+# Astra's lens front is a sphere to 0.5 mm RMS: the eyeball becomes that sphere (centre C, radius R), extended well
+# under the skin, so the whole stack (sclera, iris, cornea, catchlights) can turn rigidly about C (the eye bone's
+# head) without anything clipping. Lids live on shells just outside the ball.
+EYE_CAP_DEG = 76.0      # sclera cap half-angle (the visible white ends near 55-60 deg, where the ball meets the skin; deeper would reach the mouth corners)
+LID_REST_OFF = 0.0026   # lids at rest: 2.6 mm outside the ball (clears the cornea bulge), under the skin
+
+
+def sphere_fit(P):
+    A = np.c_[2 * P, np.ones(len(P))]; b = (P ** 2).sum(1)
+    x = np.linalg.lstsq(A, b, rcond=None)[0]; c = x[:3]
+    return c, float(np.sqrt(x[3] + c @ c))
+
+
+def sdir(em, ss, uu):
+    """Lens (s, u) -> direction from C: orthographic along f near the middle, continued smoothly past the rim."""
+    ss = np.asarray(ss, float); uu = np.asarray(uu, float)
+    ds = ss - em["c0"][0]; du = uu - em["c0"][1]
+    rho = np.hypot(ds, du); R = em["R"]; r0 = 0.8 * R
+    th = np.where(rho <= r0, np.arcsin(np.clip(rho / R, 0, 1)), np.arcsin(0.8) + (rho - r0) / (0.6 * R))
+    k = np.sin(th) / np.maximum(rho, 1e-12)
+    return np.cos(th)[..., None] * em["f"] + (k * ds)[..., None] * em["S"] + (k * du)[..., None] * em["U"]
+
+
+def ssurf(em, ss, uu, off):
+    ss = np.asarray(ss, float)
+    off = np.broadcast_to(np.asarray(off, float), ss.shape)
+    return em["C"] + (em["R"] + off)[..., None] * sdir(em, ss, uu)
+
+
+def skin_r(em, D):
+    """Distance from C to the head skin along each direction (nan: no hit)."""
+    out = np.full(len(D), np.nan)
+    for i, d in enumerate(D):
+        p, dist = ray_g(BVH_SKIN, em["C"], d, 1.0)
+        if p is not None:
+            out[i] = dist
+    return out
+
+
+def hide_u(em, ss, sg, off):
+    """For each column s: the first u (going up for sg=+1, down for -1) where a point `off` outside the ball is
+    under the skin by 0.6 mm or more."""
+    us = em["uc"] + sg * np.linspace(0.0, 0.11, 221)
+    out = []
+    for s_ in ss:
+        D = sdir(em, np.full(len(us), s_), us)
+        r = skin_r(em, D)
+        ok = np.nan_to_num(r, nan=0) > em["R"] + off + 0.0006
+        # first index after which it stays hidden for 3 mm
+        j = next((k for k in range(len(us) - 6) if ok[k:k + 6].all()), len(us) - 1)
+        out.append(us[j])
+    return np.array(out)
+
+
+def disc_patch(em, name, r, off, mat, nr=8, na=40, bulge=0.0, center=(0, 0)):
+    rr = np.linspace(0, 1, nr + 1); aa = np.linspace(0, 2 * np.pi, na + 1)
+    RR, AA = np.meshgrid(rr, aa, indexing="ij")
+    ss = em["sc"] + center[0] + r * RR * np.cos(AA); uu = em["uc"] + center[1] + r * RR * np.sin(AA)
+    V = ssurf(em, ss, uu, off + bulge * (1 - RR ** 2)).reshape(-1, 3)
+    F = grid_faces(nr + 1, na + 1, flip=False)
+    weld = np.arange(len(V)).reshape(nr + 1, na + 1); weld[:, -1] = weld[:, 0]; weld[0, :] = weld[0, 0]
+    UV = np.stack([0.5 + 0.5 * (RR * np.cos(AA)).reshape(-1), 0.5 + 0.5 * (RR * np.sin(AA)).reshape(-1)], 1)
+    p = Part(name, V, F, UV, mat, weld.reshape(-1))
+    good = (p.weld[p.F[:, 0]] != p.weld[p.F[:, 1]]) & (p.weld[p.F[:, 1]] != p.weld[p.F[:, 2]]) & (p.weld[p.F[:, 0]] != p.weld[p.F[:, 2]])
+    p.F = p.F[good]; p.mat = p.mat[good]
+    orient_outward(p, lambda fc: np.broadcast_to(em["C"], fc.shape))
+    return p
+
+
+def sclera_part(em, name, nt=30, na=56):
+    th = np.radians(np.linspace(0, EYE_CAP_DEG, nt + 1)); aa = np.linspace(0, 2 * np.pi, na + 1)
+    TH, AA = np.meshgrid(th, aa, indexing="ij")
+    D = (np.cos(TH)[..., None] * em["f"] + (np.sin(TH) * np.cos(AA))[..., None] * em["S"]
+         + (np.sin(TH) * np.sin(AA))[..., None] * em["U"])
+    V = (em["C"] + em["R"] * D).reshape(-1, 3)
+    F = grid_faces(nt + 1, na + 1, flip=False)
+    weld = np.arange(len(V)).reshape(nt + 1, na + 1); weld[:, -1] = weld[:, 0]; weld[0, :] = weld[0, 0]
+    UV = np.stack([0.5 + 0.5 * (TH / TH.max() * np.cos(AA)).reshape(-1), 0.5 + 0.5 * (TH / TH.max() * np.sin(AA)).reshape(-1)], 1)
+    p = Part(name, V, F, UV, "SA_Sclera", weld.reshape(-1))
+    good = (p.weld[p.F[:, 0]] != p.weld[p.F[:, 1]]) & (p.weld[p.F[:, 1]] != p.weld[p.F[:, 2]]) & (p.weld[p.F[:, 0]] != p.weld[p.F[:, 2]])
+    p.F = p.F[good]; p.mat = p.mat[good]
+    orient_outward(p, lambda fc: np.broadcast_to(em["C"], fc.shape))
+    return p
+
+
 def lid_part(em, upper, side, nw=18, ext=1.05):
-    """Lids tucked under the lens/skin at rest; the blink shape brings them out over the eye (Astra's lash line stays)."""
+    """Lids on shells outside the eyeball. Rest: 1.2 mm outside the ball, just past where the ball goes under the
+    skin (hidden). Closed: over the eye and the cornea bulge. Every shape evaluates the lid on its shell."""
     a, b, sc, uc = em["a"], em["b"], em["osc"], em["ouc"]
     ws = np.linspace(-1, 1, nw + 1)
     ss = sc + ws * a * ext
     ell = np.sqrt(np.clip(1 - ws ** 2, 0, 1))
     sg = 1 if upper else -1
-    edge_rest = uc + sg * (b * ell * 0.96)
-    edge_close = uc - 0.18 * b * ell + (0.0 if upper else 0.007 * ell)
-    top = uc + sg * (b + 0.022)
+    hid = hide_u(em, ss, sg, LID_REST_OFF)
+    edge_rest = hid + sg * 0.0015
+    edge_close = em["uc"] - 0.004 - 0.05 * b * ell + (0.0 if upper else 0.004 * ell)   # meet a little below the middle
+    top = np.where(sg > 0, np.maximum(uc + b + 0.022, edge_rest + 0.03), edge_rest - 0.02)   # the lower lid stays clear of the mouth
     if upper:   # (u step, closed offset, lash)
-        rows = [(0, 0.0085, 1), (0.0024, 0.0118, 1), (0.0058, 0.0128, 1), (0.0092, 0.0110, 1), (0.0128, 0.0090, 0)]
+        rows = [(0, 0.0120, 1), (0.0024, 0.0128, 1), (0.0058, 0.0128, 1), (0.0092, 0.0115, 1), (0.0128, 0.0100, 0)]
     else:
-        rows = [(0, 0.0062, 0), (0.003, 0.0068, 0), (0.007, 0.0066, 0)]
+        rows = [(0, 0.0115, 0), (0.003, 0.0110, 0), (0.007, 0.0095, 0)]
     nrest = 11
-    U0, U1, O1, lash, rowt, SS = [], [], [], [], [], []
+    U0, U1, O0, O1, lash, rowt, SS = [], [], [], [], [], [], []
     NR = len(rows) + nrest
     for ri in range(NR):
         t = ri / (NR - 1)
@@ -410,36 +533,23 @@ def lid_part(em, upper, side, nw=18, ext=1.05):
             else:
                 tt = (ri - len(rows) + 1) / nrest
                 l0 = edge_rest[i] + sg * rows[-1][0]; l1 = edge_close[i] + sg * rows[-1][0]
-                u0 = l0 + (top - l0) * tt; u1 = l1 + (top - l1) * tt; la = 0
-                d0 = 0.72 if upper else 0.45
-                base = 0.0088 if upper else 0.0070
-                oc = base if tt < d0 else base * (1 - (tt - d0) / (1 - d0)) - 0.009 * ((tt - d0) / (1 - d0))
-            lift = (0.004 if upper else 0.002) * (1 - t) ** 1.3 * ell[i]   # a half blink never sinks far into the lens
-            U0.append(u0); U1.append(u1); O1.append(oc + lift); lash.append(la); rowt.append(t); SS.append(ss[i])
+                u0 = l0 + (top[i] - l0) * tt; u1 = l1 + (top[i] - l1) * tt; la = 0
+                base = rows[-1][1]
+                oc = LID_REST_OFF + (base - LID_REST_OFF) * np.clip((1 - tt) / 0.45, 0, 1)   # stays clear of the cornea and catchlights until well under the skin
+            U0.append(u0); U1.append(u1); O0.append(LID_REST_OFF); O1.append(oc); lash.append(la); rowt.append(t); SS.append(ss[i])
     SS = np.array(SS)
-    V = surf_exact(em, SS, np.array(U0), -0.0045 if upper else -0.008)     # rest: just under the surface, invisible
-    Vc = surf_max(em, SS, np.array(U1), np.array(O1))
+    V = ssurf(em, SS, np.array(U0), np.array(O0))
+    Vc = ssurf(em, SS, np.array(U1), np.array(O1))
     lash = np.array(lash)
     F = grid_faces(NR, len(ws), flip=not upper)
     fm = np.array(["SA_Brow" if lash[f].sum() >= 3 else "SA_Skin" for f in F], dtype=object)
     UV = np.stack([SS / TILE, np.repeat(np.arange(NR), len(ws)) * 0.004 / TILE], 1)
     p = Part(("LidUp" if upper else "LidLo") + side, V, F, UV, fm)
-    orient_outward(p, lambda fc: np.broadcast_to(em["pivot"], fc.shape))
+    orient_outward(p, lambda fc: np.broadcast_to(em["C"], fc.shape))
     p.attrs.update(cx=Vc[:, 0], cy=Vc[:, 1], cz=Vc[:, 2], rowt=np.array(rowt), upper=np.full(len(V), float(upper)),
-                   ls=SS, lu0=np.array(U0), lu1=np.array(U1), lo1=np.array(O1), islid=np.ones(len(V)))
+                   ls=SS, lu0=np.array(U0), lu1=np.array(U1), lo0=np.array(O0), lo1=np.array(O1), islid=np.ones(len(V)))
     p.side[:] = 1.0; p.tag[:] = "lid"
     return p
-
-
-def clamp_to_lens(em, part):
-    """Keep a patch inside the lens outline: points past it fold under the lens edge."""
-    ls = (part.V - em["m"]) @ em["S"]; lu = (part.V - em["m"]) @ em["U"]
-    es = (ls - em["osc"]) / (em["a"] * 0.975); eu = (lu - em["ouc"]) / (em["b"] * 0.965)
-    rr = np.sqrt(es ** 2 + eu ** 2)
-    out = rr > 1
-    k = np.where(out, 1 / np.maximum(rr, 1e-9), 1.0)
-    ns = em["osc"] + es * k * em["a"] * 0.975; nu = em["ouc"] + eu * k * em["b"] * 0.965
-    part.V = np.where(out[:, None], surf(em, ns, nu, -0.0025 - 0.004 * np.clip(rr - 1, 0, 1)), part.V)
 
 
 eyes_info = {}
@@ -447,30 +557,38 @@ eye_parts, iris_parts, hl_parts, lid_parts = [], [], [], []
 for side, nm in (("L", "Eye.L"), ("R", "Eye.R")):
     o = OB[nm]
     em = eye_model(o)
-    Ve, Te = mesh_tris_g(o)
-    em["bvh"] = bvh_of([(Ve, Te)])
+    E = obj_verts_g(o)
+    hE = (E - em["m"]) @ em["f"]
+    C, Rs = sphere_fit(E[hE > np.percentile(hE, 45)])
+    em["C"] = C; em["R"] = Rs; em["pivot"] = C
+    em["c0"] = np.array([(C - em["m"]) @ em["S"], (C - em["m"]) @ em["U"]])
+    print("eye", side, "ball centre", C, "radius", Rs)
     sgn = 1.0 if side == "L" else -1.0
     ri = em["iris_r"]
     iris = disc_patch(em, "Iris" + side, ri, 0.0012, "SA_Iris", nr=8, na=36)
-    clamp_to_lens(em, iris)
     cornea = disc_patch(em, "Cornea" + side, ri * 1.08, 0.0016, "SA_Cornea", nr=6, na=36, bulge=0.0038)
-    clamp_to_lens(em, cornea)
     ir = merge("Iris" + side, [iris, cornea]); ir.tag[:] = "iris"; ir.side[:] = 1.0
     ir.attrs["eyeside"] = np.full(ir.n, sgn)
     iris_parts.append(ir)
-    # catchlights stay put while the iris moves (they belong to the light, not the eye); upper-left as in the sheets
-    hl = merge("HL" + side, [disc_patch(em, "hl1", ri * 0.21, 0.0062, "SA_Highlight", nr=2, na=20, center=(-0.34 * ri, 0.36 * ri)),
-                             disc_patch(em, "hl2", ri * 0.085, 0.0058, "SA_Highlight", nr=1, na=14, center=(0.30 * ri, -0.30 * ri))])
+    # catchlights ride with the eye (one rigid stack); upper-left as in the sheets
+    hl = merge("HL" + side, [disc_patch(em, "hl1", ri * 0.21, 0.0052, "SA_Highlight", nr=2, na=20, center=(-0.34 * ri, 0.36 * ri)),
+                             disc_patch(em, "hl2", ri * 0.085, 0.0050, "SA_Highlight", nr=1, na=14, center=(0.30 * ri, -0.30 * ri))])
     hl.tag[:] = "highlight"; hl.side[:] = 1.0; hl.attrs["eyeside"] = np.full(hl.n, sgn)
     hl_parts.append(hl)
     for up in (True, False):
         lp = lid_part(em, up, side); lp.attrs["eyeside"] = np.full(lp.n, sgn); lid_parts.append(lp)
-    # sclera: Astra's lens, plain white
-    me = o.data
-    me.materials.clear(); me.materials.append(get_mat("SA_Sclera"))
-    o.name = "Sclera" + side
-    eyes_info[side] = dict(coef=em["coef"], outline=[float(em["osc"]), float(em["ouc"])], iris_c=[em["sc"], em["uc"]], m=em["m"].tolist(), pivot=em["pivot"].tolist(), front=em["front"].tolist(), f=em["f"].tolist(), S=em["S"].tolist(),
-                           U=em["U"].tolist(), a=float(em["a"]), b=float(em["b"]), Rc=float(em["Rc"]), iris_r=float(ri))
+    # sclera: a true sphere cap about C (replaces Astra's lens, which it matches to 0.5 mm RMS in front)
+    sp = sclera_part(em, "Sclera" + side); sp.attrs["eyeside"] = np.full(sp.n, sgn); sp.tag[:] = "sclera"
+    eye_parts.append(sp)
+    bpy.data.objects.remove(o)
+    # Astra's lash line hugged her lens; on the rounder ball its inner face would dip inside: lift it onto a shell
+    lo_ = OB.get("Eyelid." + side)
+    if lo_ is not None:
+        LV = obj_verts_g(lo_); dv = LV - C; rr = np.linalg.norm(dv, axis=1)
+        LV = C + dv / rr[:, None] * np.maximum(rr, Rs + 0.0035)[:, None]
+        set_verts_g(lo_, LV)
+    eyes_info[side] = dict(coef=em["coef"], outline=[float(em["osc"]), float(em["ouc"])], iris_c=[em["sc"], em["uc"]], m=em["m"].tolist(), pivot=C.tolist(), front=em["front"].tolist(), f=em["f"].tolist(), S=em["S"].tolist(),
+                           U=em["U"].tolist(), a=float(em["a"]), b=float(em["b"]), Rc=float(em["Rc"]), iris_r=float(ri), C=C.tolist(), R=Rs, c0=em["c0"].tolist())
 json.dump(eyes_info, open(os.path.join(REPO, ".tmp", "eyes_info.json"), "w"), indent=1)
 
 # iris / cornea / highlight materials
@@ -549,6 +667,7 @@ cav = Part("MouthCavity", Vm, Tm, np.zeros((len(Vm), 2)), "SA_Mouth")
 # recess the bag a little so its rim never touches the closed lips
 cc = Vm.mean(0)
 cav.V = cc + (cav.V - cc) * 0.93 + np.array([0, 0, -0.006])
+cav.V[:, 0] *= 1.3      # v0.1.1: a little wider, so the rounder open shapes show cavity (not the inside of the head) at the corners
 cav.tag[:] = "cavity"
 cav.side = np.where(cav.V[:, 1] < MOUTH_Y - 0.006, -1.0, 1.0)
 # weld coincident verts (the sculpt duplicates along seams)
@@ -562,7 +681,7 @@ for nm in ("Tongue", "Tongue.001"):
 json.dump(dict(center=TONGUE_C.tolist(), **TONGUE_REST), open(os.path.join(REPO, ".tmp", "tongue_rest.json"), "w"))
 
 objs = []
-for p in iris_parts + hl_parts + lid_parts + hands + [cav]:
+for p in eye_parts + iris_parts + hl_parts + lid_parts + hands + [cav]:
     objs.append(part_to_object(p, None, uv_names=("UVMap",), coll=coll_main))
 OB = {o.name: o for o in bpy.data.objects}
 

@@ -1,4 +1,4 @@
-"""Social preview (family convention: docs/social-preview.jpg 1280x640 + -640). Needs .tmp/shots/banner-alien.png
+"""RETIRED in v0.1.1 (docs/social-preview*.jpg is now Lewis's own image; do not run). Social preview (family convention: docs/social-preview.jpg 1280x640 + -640). Needs .tmp/shots/banner-alien.png
 (proof.html view=front&clip=wave&t=0.9&morph=happy:1&bg=0b1a33, 800x1000)."""
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import random, math, numpy as np

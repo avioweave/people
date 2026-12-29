@@ -11,7 +11,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#cfd6e2');
+scene.background = new THREE.Color('#1b3a52');   // the Ground School course scenes' blue (plane3d.js BACKGROUND)
 const pm = new THREE.PMREMGenerator(renderer);
 scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.9;
@@ -20,7 +20,9 @@ key.shadow.mapSize.set(1024, 1024); key.shadow.camera.left = -2; key.shadow.came
 renderer.shadowMap.enabled = true;
 scene.add(key);
 const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(1.5, 1, 1); scene.add(fill);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 64), new THREE.MeshStandardMaterial({ color: '#b9c3d3', roughness: 0.9 }));
+// soft cool rim from behind so the navy suit separates from the dark blue background
+const rim = new THREE.DirectionalLight(0xcfe4ff, 1.1); rim.position.set(0.6, 2.0, -2.6); scene.add(rim);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 64), new THREE.MeshStandardMaterial({ color: '#2b5576', roughness: 0.9 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const ring = new THREE.Mesh(new THREE.RingGeometry(2.38, 2.42, 64), new THREE.MeshBasicMaterial({ color: '#ff9a11' }));
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.001; scene.add(ring);

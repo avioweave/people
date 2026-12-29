@@ -3,7 +3,30 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-export const VERSION = '0.1.0';
+/**
+ * Set one logical shape weight on a mesh. Shapes with in-between keys (targets named "<shape>@<percent>", e.g.
+ * eyeBlinkLeft@50 on the Eyelids mesh) are played piecewise between keys, so lids sliding over the round eyeball
+ * follow their arc instead of cutting straight through it. Other shapes are plain linear morphs.
+ */
+export function applyShape(mesh, dict, inf, name, value) {
+  const i = dict[name];
+  if (i === undefined) return;
+  let keys = mesh.userData._inb?.[name];
+  if (keys === undefined) {
+    keys = Object.keys(dict).filter((n) => n.startsWith(name + '@')).map((n) => [+n.slice(name.length + 1) / 100, dict[n]])
+      .sort((a, b) => a[0] - b[0]);
+    (mesh.userData._inb ||= {})[name] = keys;
+  }
+  if (!keys.length) { inf[i] += value; return; }
+  const w = Math.min(Math.max(value, 0), 1);
+  const ks = [[0, -1], ...keys, [1, i]];
+  let j = 0; while (j < ks.length - 2 && w > ks[j + 1][0]) j++;
+  const f = (w - ks[j][0]) / (ks[j + 1][0] - ks[j][0]);
+  if (ks[j][1] >= 0) inf[ks[j][1]] += 1 - f;
+  inf[ks[j + 1][1]] += f;
+}
+
+export const VERSION = '0.1.1';
 
 const HERE = new URL('..', import.meta.url).href; // repo root (works from Pages or a vendored copy)
 
@@ -115,11 +138,11 @@ export class Character {
     for (const m of this.morphMeshes) {
       const d = m.morphTargetDictionary, inf = m.morphTargetInfluences;
       inf.fill(0);
-      for (const [k, v] of Object.entries(vals)) { const i = d[k]; if (i !== undefined) inf[i] = v; }
+      for (const [k, v] of Object.entries(vals)) applyShape(m, d, inf, k, v);
     }
   }
 
-  /** Aim the eyes at a world point (null = straight ahead). The iris travel is kept small (it slides on the lens). */
+  /** Aim the eyes at a world point (null = straight ahead). The whole eyeball turns rigidly on its eye bone (up to ~15 deg). */
   lookAt(target) { this.lookTarget = target ? target.clone() : null; }
 
   // ---------------------------------------------------------------- colours and outfit
@@ -301,7 +324,7 @@ uniform vec3 uSkin; uniform vec3 uBlush; uniform float uStrength; uniform vec3 u
         const p = b.getWorldPosition(_v); const dir = _v2.copy(this.lookTarget).sub(p);
         const head = this.bones.head; head.getWorldQuaternion(_q);
         dir.applyQuaternion(_q.invert()).normalize();
-        const yaw = THREE.MathUtils.clamp(Math.atan2(dir.x, dir.z), -0.12, 0.12), pitch = THREE.MathUtils.clamp(Math.asin(dir.y) - 0.05, -0.07, 0.07);
+        const yaw = THREE.MathUtils.clamp(Math.atan2(dir.x, dir.z), -0.26, 0.26), pitch = THREE.MathUtils.clamp(Math.asin(dir.y) - 0.05, -0.2, 0.2);
         // eye bones rest along the eye's own forward; turn about the head's axes
         _q.setFromEuler(new THREE.Euler(-pitch, yaw, 0, 'YXZ'));
         const pr = b.parent.getWorldQuaternion(new THREE.Quaternion());

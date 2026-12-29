@@ -13,6 +13,7 @@ OUT = sys.argv[sys.argv.index("--") + 1]
 T = os.path.join(REPO, ".tmp")
 EYES = json.load(open(os.path.join(T, "eyes_info.json")))
 HAND = json.load(open(os.path.join(T, "hand_info.json")))
+EARS = json.load(open(os.path.join(T, "ear_tilt.json")))
 HC = np.array([0.0, 0.698, 0.004])
 MOUTH_Y = 0.630
 
@@ -47,9 +48,13 @@ for s, sg in (("left", 1), ("right", -1)):
     bone(s + "LowerLeg", s + "UpperLeg", X((0.095, 0.135, 0.004)), X((0.105, 0.052, 0.0)))
     bone(s + "Foot", s + "LowerLeg", X((0.105, 0.052, 0.0)), X((0.108, 0.026, 0.075)))
     bone(s + "Toes", s + "Foot", X((0.108, 0.026, 0.075)), X((0.108, 0.02, 0.125)))
-    # ears: two segments, base inside the head
-    bone("ear_" + S, "head", X((0.200, 0.598, 0.080)), X((0.262, 0.646, 0.012)))
-    bone("ear_" + S + "_tip", "ear_" + S, X((0.262, 0.646, 0.012)), X((0.318, 0.694, -0.052)))
+    # ears: two segments, base inside the head; tilted with the mesh (stage A, ear_tilt.json)
+    et = EARS["Ear." + S]; ep = np.array(et["pivot"]); ea = np.radians(et["deg"])
+    def TL(p, ep=ep, ea=ea):
+        q = np.array(p, float) - ep
+        return ep + np.array([q[0], q[1] * np.cos(ea) - q[2] * np.sin(ea), q[1] * np.sin(ea) + q[2] * np.cos(ea)])
+    bone("ear_" + S, "head", X((0.200, 0.598, 0.080)), TL(X((0.262, 0.646, 0.012))))
+    bone("ear_" + S + "_tip", "ear_" + S, TL(X((0.262, 0.646, 0.012))), TL(X((0.318, 0.694, -0.052))))
     # antennae: three stalk joints + the ball tip (spring chain), plus an end node for the last joint
     a0, a1, a2, a3, ab = X((0.071, 0.870, 0.0)), X((0.078, 0.915, 0.0)), X((0.092, 0.958, 0.001)), X((0.128, 0.993, 0.002)), X((0.180, 1.000, 0.002))
     bone("antenna_" + S + "_1", "head", a0, a1)
@@ -57,7 +62,7 @@ for s, sg in (("left", 1), ("right", -1)):
     bone("antenna_" + S + "_3", "antenna_" + S + "_2", a2, a3)
     bone("antenna_" + S + "_tip", "antenna_" + S + "_3", a3, ab)
     bone("antenna_" + S + "_end", "antenna_" + S + "_tip", ab, ab + (ab - a3) * 0.5)
-    bone("ear_" + S + "_end", "ear_" + S + "_tip", X((0.318, 0.694, -0.052)), X((0.335, 0.708, -0.07)))
+    bone("ear_" + S + "_end", "ear_" + S + "_tip", TL(X((0.318, 0.694, -0.052))), TL(X((0.335, 0.708, -0.07))))
 
 ORDER = list(J.keys())
 arm_d = bpy.data.armatures.new("AcademyAlienRig")
@@ -134,7 +139,9 @@ def body_weights(P, hand_fingers=None):
     # the arm hangs at ~45 deg in the A-pose: below its underside line the side of the torso stays torso
     # (otherwise lifting the arms drags fins of suit up the back and sides)
     under_line = 0.40 - 0.92 * np.maximum(ax - 0.14, 0) - 0.015
-    in_arm = (ax > torso_hw + 0.004) & (y > 0.25) & (y > under_line)
+    # (the under-line only applies beside the torso: v0.1.0 let it catch the forearm and wrist end of the sleeve,
+    # which then stayed with the torso and legs while the cuff and hand moved away)
+    in_arm = (ax > torso_hw + 0.004) & (y > 0.25) & ((y > under_line) | (ax > torso_hw + 0.045))
     leg = y < 0.205
     torso = ~in_arm & ~leg
     for b in ("UpperArm", "LowerArm", "Hand"):
@@ -188,8 +195,10 @@ def head_like(o, jaw=True):
     d = P - HC; dn = d / np.linalg.norm(d, axis=1, keepdims=True)
     front = smoothstep(-0.15, 0.55, dn[:, 2])
     below = smoothstep(MOUTH_Y + 0.004, MOUTH_Y - 0.035, P[:, 1])
-    wj = np.where(side < 0, np.maximum(front * below, 0.55 * front), front * below * 0.0)
-    wj = np.where(np.isin(tags, ["lip", "tunnel1", "tunnel2"]) & (side < 0), 1.0, wj)
+    # v0.1.1: no hinged block. Under the mouth the jaw share is 1 in the middle and fades toward the corners
+    # (a rounded opening, corners stay), cheeks and chin blend smoothly; lips match the skin below them.
+    colw = np.clip(1 - (np.abs(P[:, 0]) / (0.046 * 1.3)) ** 2, 0, 1) ** 0.9
+    wj = np.where(side < 0, front * np.maximum(below, colw), 0.0)
     wj = np.clip(wj, 0, 1) * smoothstep(0.50, 0.56, P[:, 1])   # chin bottom near the collar stays with the head
     assign(o, ["head", "jaw"], np.stack([1 - wj, wj], 1))
     return wj
@@ -198,14 +207,19 @@ def head_like(o, jaw=True):
 for nm in ("Head", "Head_medium", "Head_low"):
     if nm in bpy.data.objects:
         head_like(bpy.data.objects[nm])
-for nm in ("Eyebrows", "Eyelids", "EyeHighlights", "Eyes", "Teeth"):
+for nm in ("Eyebrows", "Eyelids", "Teeth"):
     head_like(OB[nm], jaw=False)
-o = OB["Tongue"]; nT = len(o.data.vertices); assign(o, ["head", "jaw"], np.tile([0.25, 0.75], (nT, 1)))
+# the tongue rides the jaw (60%: with the jaw open it stays above the lower lip, so tongueOut exits between the lips)
+o = OB["Tongue"]; nT = len(o.data.vertices); assign(o, ["head", "jaw"], np.tile([0.4, 0.6], (nT, 1)))
 o = OB["MouthCavity"]; P = obj_verts_g(o)
 wj = smoothstep(MOUTH_Y + 0.004, MOUTH_Y - 0.03, P[:, 1])
 assign(o, ["head", "jaw"], np.stack([1 - wj, wj], 1))
-o = OB["Irises"]; es = attr(o, "eyeside", 1.0)
-assign(o, ["leftEye", "rightEye"], np.stack([(es > 0).astype(float), (es < 0).astype(float)], 1))
+# the eye stack (eyeball, iris + cornea, catchlights) is one rigid unit: 100% on its eye bone, head at the ball centre
+for nm in ("Eyes", "Irises", "EyeHighlights"):
+    o = OB[nm]; es = attr(o, "eyeside", 0.0)
+    if not np.any(es):
+        es = np.sign(obj_verts_g(o)[:, 0])
+    assign(o, ["leftEye", "rightEye"], np.stack([(es > 0).astype(float), (es < 0).astype(float)], 1))
 
 # ears: along the ear axis, base blended into the head
 o = OB["Ears"]; P = obj_verts_g(o)
@@ -279,6 +293,26 @@ for nm in ("Body", "Jumpsuit"):
         np.add.at(acc, ev[:, 0], W[ev[:, 1]]); np.add.at(acc, ev[:, 1], W[ev[:, 0]])
         Wn = np.where(deg > 0, 0.5 * W + 0.5 * acc / np.maximum(deg, 1), W)
         W = np.where(keep[:, None], W, Wn)
+    # well out along the arm (forearm, wrist) only arm bones: the relax above must not drag torso or leg weight
+    # down the sleeve (v0.1.0 left ~20% spine/chest at the wrist, so the sleeve end lagged behind the cuff)
+    ax_ = np.abs(P[:, 0])
+    thw = np.interp(P[:, 1], [0.19, 0.22, 0.25, 0.31, 0.37, 0.43, 0.46, 0.49], [0.076, 0.129, 0.146, 0.157, 0.151, 0.145, 0.128, 0.09])
+    far = (ax_ > thw + 0.035) & (P[:, 1] > 0.25)
+    for b_ in ("hips", "spine", "chest", "neck", "leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg",
+               "leftFoot", "rightFoot", "leftToes", "rightToes", "leftShoulder", "rightShoulder"):
+        if b_ in bones:
+            W[far, bones.index(b_)] = 0
+    # around the wrist (within 7 cm of the joint) only the forearm and hand bones: the sleeve end, the wrist skin and
+    # the cuff then keep their distance to the wrist joint in every pose
+    for sd, sg in (("left", 1), ("right", -1)):
+        wj = np.array([HAND["wrist"][0] * sg, HAND["wrist"][1], HAND["wrist"][2]])
+        nearw = (np.linalg.norm(P - wj, axis=1) < 0.072) & (P[:, 0] * sg > 0) & ~keep
+        for j_, b_ in enumerate(bones):
+            if b_ not in (sd + "LowerArm", sd + "Hand"):
+                W[nearw, j_] = 0
+        bad = nearw & (W.sum(1) < 1e-6)
+        W[bad, bones.index(sd + "LowerArm")] = 1
+    W = W / np.maximum(W.sum(1, keepdims=True), 1e-9)
     assign(o, bones, W)
 
 def rigid(o, mapping):
@@ -294,7 +328,47 @@ def rigid(o, mapping):
 rigid(OB["Collar"], [(lambda P: np.ones(len(P), bool), {"chest": 0.8, "neck": 0.2})])
 rigid(OB["Emblem"], [(lambda P: np.ones(len(P), bool), {"chest": 1.0})])
 rigid(OB["Belt"], [(lambda P: np.ones(len(P), bool), {"hips": 0.55, "spine": 0.45})])
-rigid(OB["Cuffs"], [(lambda P: P[:, 0] > 0, {"leftLowerArm": 1.0}), (lambda P: P[:, 0] < 0, {"rightLowerArm": 1.0})])
+# cuffs and wrist seals: weights copied from the surface beneath (sleeve end + wrist skin), so they follow the
+# forearm and hand exactly like the jumpsuit and hand do
+def group_weights(o):
+    names = [g.name for g in o.vertex_groups]
+    W = np.zeros((len(o.data.vertices), len(names)))
+    for v in o.data.vertices:
+        for ge in v.groups:
+            W[v.index, ge.group] = ge.weight
+    return names, W
+srcP, srcW, allb = [], [], []
+for nm in ("Body",):      # the wrist skin right under the cuff
+    o = OB[nm]; names, W = group_weights(o); P = obj_verts_g(o)
+    near = (np.abs(P[:, 0]) > 0.17) & (P[:, 1] < 0.40) & (P[:, 1] > 0.24)
+    srcP.append(P[near]); srcW.append((names, W[near]))
+    allb += [n for n in names if n not in allb]
+SP = np.vstack(srcP)
+SW = np.zeros((len(SP), len(allb))); k0 = 0
+for names, W in srcW:
+    for j, n in enumerate(names):
+        SW[k0:k0 + len(W), allb.index(n)] = W[:, j]
+    k0 += len(W)
+o = OB["Cuffs"]; P = obj_verts_g(o)
+from mathutils.kdtree import KDTree
+kd = KDTree(len(SP))
+for i, p in enumerate(SP):
+    kd.insert(Vector(p), i)
+kd.balance()
+Wc = np.zeros((len(P), len(allb)))
+for i, p in enumerate(P):
+    hits = kd.find_n(Vector(p), 3)
+    ws = np.array([1.0 / max(h[2], 1e-4) ** 2 for h in hits]); ids = [h[1] for h in hits]
+    Wc[i] = (SW[ids] * ws[:, None]).sum(0) / ws.sum()
+for sd, sg in (("left", 1), ("right", -1)):
+    mine = P[:, 0] * sg > 0
+    for j_, b_ in enumerate(allb):
+        if b_ not in (sd + "LowerArm", sd + "Hand"):
+            Wc[mine, j_] = 0
+    bad = mine & (Wc.sum(1) < 1e-6)
+    Wc[bad, allb.index(sd + "LowerArm")] = 1
+Wc = Wc / np.maximum(Wc.sum(1, keepdims=True), 1e-9)
+assign(o, allb, Wc)
 rigid(OB["KneeRings"], [(lambda P: P[:, 0] > 0, {"leftLowerLeg": 1.0}), (lambda P: P[:, 0] < 0, {"rightLowerLeg": 1.0})])
 o = OB["Boots"]; P = obj_verts_g(o)
 bones = ["leftLowerLeg", "leftFoot", "leftToes", "rightLowerLeg", "rightFoot", "rightToes"]

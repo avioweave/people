@@ -10,21 +10,21 @@
  "lods": {
   "high": {
    "file": "dist/academy-alien.glb",
-   "bytes": 5161596,
-   "triangles": 74363,
-   "sha256": "1fbf899d9591cf1b77d4d4128a5e9396da7ff43951332e0d6ad1f211db2bfc39"
+   "bytes": 5713180,
+   "triangles": 75673,
+   "sha256": "3bf4af3cc1943fda4e89b4df676c0b64387f38b38874cd81736dd3353dad8fc4"
   },
   "medium": {
    "file": "dist/academy-alien-medium.glb",
-   "bytes": 3286088,
-   "triangles": 45903,
-   "sha256": "47f52ff5341bde35de2a0f6189bb30dca890c00eb261fd881948e6a804500c08"
+   "bytes": 3327436,
+   "triangles": 47045,
+   "sha256": "10f722f6289e0c0119064888edff4e18058245cf7e0aae5cf9316f1f02807be2"
   },
   "low": {
    "file": "dist/academy-alien-low.glb",
-   "bytes": 2498044,
-   "triangles": 28967,
-   "sha256": "6698e0a02f095f4e4679ac3c33680efa5cf738eab770bf2a40ee7dfab8853060"
+   "bytes": 2523184,
+   "triangles": 29997,
+   "sha256": "a4e40f87eee98b0e5ce40d2689ddf7905421f71fe480f724cc3b576ee74c34c1"
   }
  },
  "skeleton": {

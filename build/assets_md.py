@@ -35,7 +35,11 @@ What this repo's build (`build/stage_a.py` … `build/post.py`, Blender 4.5.17, 
 - new hands: thumb + three fingers (the count in the sheets), posable, with wrist joins (replacing the mitten palms);
 - head re-topologised as a quad grid (high / medium / low) with a **closed, neutral mouth** as the rest face; Astra's
   sculpted smile is kept as the `happy` shape;
-- movable iris + cornea patches on Astra's eye lens, blinking lids;
+- eyes (v0.1.1): Astra's eye lens (a sphere to 0.5 mm RMS) rebuilt as a true eyeball sphere; eyeball, iris, cornea and
+  catchlights turn as one rigid unit on the eye bone; lids slide on shells outside the ball (blinks and squints carry
+  in-between keys on the lid mesh);
+- mouth (v0.1.1): the closed-mouth line is a geometric slit instead of a painted line; open shapes are rounded, the
+  happy shape is re-projected smoothly onto Astra's sculpted smile;
 - skeleton (VRM 1.0 humanoid names), skin weights, 69 shape keys, VRMC_springBone springs, eight hand-keyed clips.
 
 **Materials:** the `SA_*` PBR material kit (tileable 1024² maps, iris and blush decals, `materials.json`) generated for
@@ -47,6 +51,11 @@ the GLBs.
 landmarks. They were never fed to any generator and are not in this repository (`refs/` is git-ignored).
 
 Licence of the derived model, its build scripts and the demo: MIT (see `LICENSE`), © 2026 Lewis Moten.
+
+**Social preview:** `docs/social-preview.jpg` (1280x640) and `docs/social-preview-640.jpg`: social preview image
+provided by Lewis Moten (AI-generated), 2026-12-29 (the GitHub repository's social preview; original kept privately,
+sha-256 `72fd7120849439b2d103d614fc8fc662e955d86f138b57a2661c2afbdff8336e`). `build/banner.py` (the v0.1.0 banner)
+is retired.
 
 ## Shipped binaries
 

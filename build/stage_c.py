@@ -87,6 +87,8 @@ def zeros(c):
 
 def mouth_w(c, rx=0.075, ry=0.05):
     P = c.P
+    if c.kind in ("Eyelids", "Eyebrows", "Eyes", "Irises", "EyeHighlights"):
+        return np.zeros(c.n)
     front = smoothstep(0.12, 0.19, P[:, 2])
     return np.exp(-((P[:, 0] / rx) ** 2 + ((P[:, 1] - MY) / ry) ** 2)) * front
 
@@ -100,12 +102,12 @@ def lip_fall(c):
     lo = np.exp(-(np.maximum(-dy, 0) / 0.035) ** 2)
     w = np.where(c.side < 0, lo, up) * lat * smoothstep(0.12, 0.18, P[:, 2])
     if c.kind in ("Head",):
-        lipish = np.isin(c.tags, ["lip", "corner", "tunnel1", "tunnel2"])
+        lipish = np.isin(c.tags, ["lip", "corner", "tunnel1", "tunnel2", "tunnel3"])
         w = np.where(lipish, lat, w)
     return w
 
 
-def prof(x, width=MW * 1.06, p=0.6):
+def prof(x, width=MW * 1.06, p=1.0):
     return np.clip(1 - (x / width) ** 2, 0, 1) ** p
 
 
@@ -141,7 +143,7 @@ def jaw_open(c, deg=20.0):
     d = (R - P) * w[:, None]
     if c.kind == "Head":
         # lips part a little more than the bone alone, and the upper lip lifts a touch
-        d += lips_open(c, 0.002 * deg / 20, 0.004 * deg / 20)
+        d += lips_open(c, 0.004 * deg / 20, 0.004 * deg / 20)
     return d
 
 
@@ -214,101 +216,94 @@ def quad_surf(e, ss, uu, off):
     return e["m"] + ss[:, None] * e["S"] + uu[:, None] * e["U"] + (h + off)[:, None] * e["f"]
 
 
+def sdir(e, ss, uu):
+    """Same mapping as stage A: lens (s, u) -> direction from the eyeball centre C."""
+    ss = np.asarray(ss, float); uu = np.asarray(uu, float)
+    ds = ss - e["c0"][0]; du = uu - e["c0"][1]
+    rho = np.hypot(ds, du); R = e["R"]; r0 = 0.8 * R
+    th = np.where(rho <= r0, np.arcsin(np.clip(rho / R, 0, 1)), np.arcsin(0.8) + (rho - r0) / (0.6 * R))
+    k = np.sin(th) / np.maximum(rho, 1e-12)
+    return np.cos(th)[..., None] * e["f"] + (k * ds)[..., None] * e["S"] + (k * du)[..., None] * e["U"]
+
+
+def ssurf(e, ss, uu, off):
+    ss = np.asarray(ss, float)
+    off = np.broadcast_to(np.asarray(off, float), ss.shape)
+    return e["C"] + (e["R"] + off)[..., None] * sdir(e, ss, uu)
+
+
+EYE_STACK = ("Eyes", "Irises", "EyeHighlights")
+LIDK = [1.0]      # in-between keys evaluate the lid path at a fraction of each shape
+# Lids slide over a round eyeball; a straight (linear) morph from open to closed would cut through the ball halfway.
+# These shapes get in-between keys on the Eyelids mesh (name@12, @25, @50, @75) evaluated ON the lid path, so a
+# player that interpolates piecewise between keys (src/index.js, Rig Studio) keeps the lids outside the ball.
+INB = {"eyeBlinkLeft": (0.12, 0.25, 0.5, 0.75), "eyeBlinkRight": (0.12, 0.25, 0.5, 0.75), "blink": (0.12, 0.25, 0.5, 0.75),
+       "eyeSquintLeft": (0.5,), "eyeSquintRight": (0.5,), "cheekSquintLeft": (0.5,), "cheekSquintRight": (0.5,)}
+
+
 def eye_look(c, sgn, yaw=0.0, pitch=0.0):
-    """Slide the iris/cornea along the lens surface. yaw > 0 moves toward the character's left (+x), pitch > 0 up."""
+    """Turn the whole eye stack (ball, iris, cornea, catchlights) rigidly about the ball centre.
+    yaw > 0 turns toward the character's left (+x), pitch > 0 up."""
     d = zeros(c)
-    if c.kind != "Irises":
+    if c.kind not in EYE_STACK:
         return d
     e = eye_frame(sgn)
     m = c.eyeside * sgn > 0
-    ps, pu, po = attr(c.o, "ps"), attr(c.o, "pu"), attr(c.o, "poff")
-    ss = ps[m] + e["Rc"] * yaw; uu = pu[m] + e["Rc"] * pitch
-    a, b = e["a"] * 0.975, e["b"] * 0.965
-    osc, ouc = e["outline"]
-    es = (ss - osc) / a; eu = (uu - ouc) / b
-    rr = np.sqrt(es ** 2 + eu ** 2); out = rr > 1
-    k = np.where(out, 1 / np.maximum(rr, 1e-9), 1.0)
-    ns = np.where(out, osc + es * k * a, ss); nu = np.where(out, ouc + eu * k * b, uu)
-    off = np.where(out, -0.0025 - 0.004 * np.clip(rr - 1, 0, 1), po[m])
-    d[m] = quad_surf(e, ns, nu, off) - c.P[m]
+    Q = rot_axis(c.P[m], e["C"], e["U"], yaw)
+    Q = rot_axis(Q, e["C"], e["S"], -pitch)
+    d[m] = Q - c.P[m]
     return d
 
 
-LENS = {}
-def lens_bvh(sgn):
-    if sgn not in LENS:
-        o = bpy.data.objects["Eyes"]
-        V, Tt = mesh_tris_g(o)
-        keep = (V[Tt].mean(1)[:, 0] * sgn) > 0
-        LENS[sgn] = bvh_of([(V, Tt[keep])])
-    return LENS[sgn]
-
-
-def surf_exact(sgn, ss, uu, off):
-    e = eye_frame(sgn)
-    out = []
-    for s_, u_, o_ in zip(ss, uu, off):
-        org = e["m"] + s_ * e["S"] + u_ * e["U"] + 0.08 * e["f"]
-        best = None
-        for bv in (lens_bvh(sgn), BVH_SKIN):
-            p, dist = ray_g(bv, org, -e["f"], 0.3)
-            if p is not None and (best is None or dist < best[1]):
-                best = (p, dist)
-        out.append((best[0] if best else org - 0.08 * e["f"]) + o_ * e["f"])
-    return np.array(out)
-
-
-def surf_max(sgn, ss, uu, off):
-    e = eye_frame(sgn)
-    q = quad_surf(e, np.asarray(ss, float), np.asarray(uu, float), np.zeros(len(ss)))
-    out = []
-    for i in range(len(ss)):
-        org = e["m"] + ss[i] * e["S"] + uu[i] * e["U"] + 0.08 * e["f"]
-        p, dist = ray_g(BVH_SKIN, org, -e["f"], 0.3)
-        base = q[i]
-        if p is not None and (p - q[i]) @ e["f"] > 0:
-            base = p
-        out.append(base + off[i] * e["f"])
-    return np.array(out)
-
-
-def lids(c, sgn, up_frac, lo_frac, exact=False):
-    """Close the lids of one eye: fractions of the full blink for the upper and lower lid."""
+def lids(c, sgn, up_frac, lo_frac, exact=True):
+    """Lids of one eye moved along their shells (always outside the eyeball): fractions of the full blink."""
     d = zeros(c)
     if c.kind != "Eyelids":
         return d
     islid = attr(c.o, "islid", 0.0) > 0.5
     upper = attr(c.o, "upper", 0.0) > 0.5
     m = islid & (c.eyeside * sgn > 0)
-    if not exact:
-        Cc = np.stack([attr(c.o, "cx"), attr(c.o, "cy"), attr(c.o, "cz")], 1)
-        fr = np.where(upper, up_frac, lo_frac)
-        d[m] = (Cc[m] - c.P[m]) * fr[m, None]
-        return d
-    ls, lu0, lu1, lo1 = attr(c.o, "ls"), attr(c.o, "lu0"), attr(c.o, "lu1"), attr(c.o, "lo1")
     idx = np.where(m)[0]
-    fr = np.where(upper[idx], up_frac, lo_frac)
-    uu = lu0[idx] + (lu1[idx] - lu0[idx]) * fr
-    off = np.where(fr > 0.1, lo1[idx], -0.006)
-    Q = surf_max(sgn, ls[idx], uu, off)
-    d[idx] = Q - c.P[idx]
-    return d
-
-
-def eye_scale(c, sgn, k):
-    d = zeros(c)
-    if c.kind not in ("Eyes", "Irises", "EyeHighlights", "Eyelids"):
+    if not len(idx):
         return d
     e = eye_frame(sgn)
-    m = (c.P[:, 0] * sgn > 0)
-    if c.kind == "Eyelids":
-        m &= attr(c.o, "islid", 0.0) < 0.5
-    ctr = e["m"] + e["outline"][0] * e["S"] + e["outline"][1] * e["U"]
-    Q = c.P[m] - ctr
-    # grow in the eye plane (wider/taller), not toward the viewer
-    inplane = Q - np.outer(Q @ e["f"], e["f"])
-    d[m] = inplane * k
+    ls, lu0, lu1, lo0, lo1 = (attr(c.o, k) for k in ("ls", "lu0", "lu1", "lo0", "lo1"))
+    # in-between keys: the upper lid leads (it does most of a blink), the lower lid follows
+    fr = np.where(upper[idx], up_frac * LIDK[0] ** 0.75, lo_frac * LIDK[0] ** 1.4)
+    uu = lu0[idx] + (lu1[idx] - lu0[idx]) * fr
+    off = lo0[idx] + (lo1[idx] - lo0[idx]) * fr
+    Q = ssurf(e, ls[idx], uu, off)
+    R0 = ssurf(e, ls[idx], lu0[idx], lo0[idx])
+    d[idx] = Q - R0
     return d
+
+
+def harmonic(n, ev, free, D, iters=600):
+    """Solve the graph Laplace equation for the free vertices (others fixed at D) by conjugate gradients."""
+    fi = np.where(free)[0]
+    pos = -np.ones(n, np.int64); pos[fi] = np.arange(len(fi))
+    deg = np.bincount(ev.ravel(), minlength=n).astype(float)
+    a_, b_ = ev[:, 0], ev[:, 1]
+    def lap_free(X):   # (L X) restricted to free rows/cols; X lives on the free set
+        full = np.zeros((n, X.shape[1])); full[fi] = X
+        acc = np.zeros_like(full)
+        np.add.at(acc, a_, full[b_]); np.add.at(acc, b_, full[a_])
+        return (deg[fi, None] * X - acc[fi])
+    # right-hand side: neighbours that are fixed
+    fixed = np.where(free, 0.0, 1.0)[:, None] * D
+    acc = np.zeros_like(D); np.add.at(acc, a_, fixed[b_]); np.add.at(acc, b_, fixed[a_])
+    rhs = acc[fi]
+    X = D[fi].copy()
+    r = rhs - lap_free(X); p = r.copy(); rs = (r * r).sum(0)
+    for _ in range(iters):
+        Ap = lap_free(p); al = rs / np.maximum((p * Ap).sum(0), 1e-30)
+        X += p * al; r -= Ap * al
+        rn = (r * r).sum(0)
+        if rn.max() < 1e-20:
+            break
+        p = r + p * (rn / np.maximum(rs, 1e-30)); rs = rn
+    out = D.copy(); out[fi] = X
+    return out
 
 
 # ---------------------------------------------------------------- happy: Astra's sculpted smile
@@ -331,38 +326,29 @@ def happy_mouth(c):
         T[lo, 0] = x[lo] * xs; T[lo, 1] = yl(tx[lo]); T[lo, 2] = zl(tx[lo])
         cor = tags == "corner"
         T[cor] = np.array([[np.sign(p[0]) * corner_pt[0], corner_pt[1], corner_pt[2]] for p in P[cor]])
-        # skin: column-wise remap between the mouth line and the chin / nose, widened near the mouth, then onto the sculpt
-        skin = ~lipish & ~tun & (P[:, 2] > 0.05)
-        Y_CHIN, Y_NOSE = 0.505, 0.685
-        lat = smoothstep(0.115, 0.07, np.abs(x))
-        wide = 1 + (xs - 1) * lat * np.exp(-((P[:, 1] - MY) / 0.05) ** 2)
-        Q = P.copy()
-        Q[:, 0] = x * wide
-        txq = np.clip(Q[:, 0], -0.066, 0.066)
-        below = skin & (P[:, 1] < MY) & (P[:, 1] > Y_CHIN)
-        s_lo = (yl(txq) - Y_CHIN) / (MY - Y_CHIN)
-        s_lo = 1 + (s_lo - 1) * lat
-        Q[below, 1] = Y_CHIN + (P[below, 1] - Y_CHIN) * s_lo[below]
-        above = skin & (P[:, 1] >= MY) & (P[:, 1] < Y_NOSE)
-        s_up = (Y_NOSE - yu(txq)) / (Y_NOSE - MY)
-        s_up = 1 + (s_up - 1) * lat
-        Q[above, 1] = Y_NOSE - (Y_NOSE - P[above, 1]) * s_up[above]
-        moved = skin & ((below | above) | (np.abs(Q[:, 0] - x) > 1e-5))
-        idx = np.where(moved)[0]
-        R, hit = ray_skin(Q[idx])
-        # fade the snap onto the sculpt toward the edge of the remapped area (a hard edge leaves a visible step)
-        yq = P[idx, 1]
-        wsn = (smoothstep(0.118, 0.075, np.abs(x[idx])) * smoothstep(Y_CHIN, Y_CHIN + 0.045, yq)
-               * smoothstep(Y_NOSE, Y_NOSE - 0.035, yq))
-        wsn = np.where(hit, wsn, 0.0); R = np.where(hit[:, None], np.nan_to_num(R), Q[idx])
-        Q[idx] = Q[idx] + (R - Q[idx]) * wsn[:, None]
-        T[moved] = Q[moved]
-        # tunnel rings follow their lip vertex (nearest lip vertex on the same side)
-        li = np.where(lipish)[0]
-        for i in np.where(tun)[0]:
-            cand = li[(np.sign(c.side[li]) == np.sign(c.side[i])) | (tags[li] == "corner")]
-            j = cand[np.argmin(np.abs(P[cand, 0] - P[i, 0] / (1 - 0.05 * int(tags[i][-1]))))]
-            T[i] = P[i] + (T[j] - P[j]) + np.array([0, 0, -0.002])
+        # skin: a smooth (harmonic) displacement field over the mesh, pinned at the lips and zero outside an oval
+        # around the mouth, then laid onto Astra's sculpt with an oval falloff. No column remap, no box edges.
+        rho = np.sqrt((x / 0.19) ** 2 + ((P[:, 1] - 0.605) / 0.15) ** 2)
+        front = P[:, 2] > 0.04
+        free = (~lipish & front & (rho < 1.0)) | tun
+        pinned = lipish
+        D = np.zeros_like(P); D[pinned] = (T - P)[pinned]
+        ev = np.zeros(len(c.o.data.edges) * 2, np.int64); c.o.data.edges.foreach_get("vertices", ev); ev = ev.reshape(-1, 2)
+        D = harmonic(len(P), ev, free, D)
+        # soften the outer edge of the field (no crease where it meets the still skin)
+        D[~tun] *= smoothstep(1.0, 0.55, rho[~tun])[:, None] ** 0.5
+        D[pinned] = (T - P)[pinned]
+        Q = P + D
+        sk = np.where(free & ~tun)[0]
+        R_, hit = ray_skin(Q[sk])
+        # near the lips keep the smooth harmonic surface (projecting there folds the skin over Astra's lip curl)
+        TL = T[pinned]
+        dl = np.sqrt(((Q[sk][:, None, :] - TL[None, :, :]) ** 2).sum(-1)).min(1)
+        wsn = smoothstep(1.0, 0.7, rho[sk]) * hit * smoothstep(0.004, 0.016, dl)
+        R_ = np.where(hit[:, None], np.nan_to_num(R_), Q[sk])
+        Q[sk] = Q[sk] + (R_ - Q[sk]) * wsn[:, None]
+        T[free] = Q[free]
+        T[tun] += np.array([0, 0, -0.002])
         d = T - P
     elif c.kind == "Tongue":
         tr = json.load(open(os.path.join(TMPD, "tongue_rest.json")))
@@ -371,7 +357,8 @@ def happy_mouth(c):
         d = orig - P
     elif c.kind == "MouthCavity":
         cc = Vm.mean(0)
-        orig = (P - np.array([0, 0, -0.006]) - cc) / 0.93 + cc
+        Pq = P.copy(); Pq[:, 0] /= 1.3      # undo stage A's widening, then its recess
+        orig = (Pq - np.array([0, 0, -0.006]) - cc) / 0.93 + cc
         d = (orig - P) * 0.85
     return d
 
@@ -381,27 +368,31 @@ def shape(c, name):
     L, R = 1, -1
     if name.startswith("eyeBlink"):
         s = L if name.endswith("Left") else R
-        return lids(c, s, 1.0, 1.0) + hide_highlights(c, s)
+        return lids(c, s, 1.0, 1.0)
     if name.startswith("eyeSquint"):
         s = L if name.endswith("Left") else R
-        return lids(c, s, 0.08, 0.42, exact=True) + (corner(c, s, (0, 0, 0)) * 0) + region_lift(c, s)
+        return lids(c, s, 0.08, 0.42) + region_lift(c, s)
     if name.startswith("eyeWide"):
         s = L if name.endswith("Left") else R
-        return eye_scale(c, s, 0.07) + brows(c, s, 0.004, 0.004)
+        return brows(c, s, 0.005, 0.005)      # the eyeball never scales; the lids are already clear of it
     if name.startswith("eyeLook"):
         s = L if name.endswith("Left") else R
         deg = np.radians
         if "Up" in name: return eye_look(c, s, pitch=deg(7))
         if "Down" in name: return eye_look(c, s, pitch=-deg(7))
-        if "In" in name: return eye_look(c, s, yaw=-s * deg(10))
+        if "In" in name: return eye_look(c, s, yaw=-s * deg(8))     # 10 put the cornea under the inner-corner lid (1.3 mm)
         if "Out" in name: return eye_look(c, s, yaw=s * deg(10))
-    if name == "jawOpen": return jaw_open(c, 20)
+    if name == "jawOpen":   # soft cartoon open: the corners ease out a little so the opening is a wide rounded D
+        return jaw_open(c, 20) + corner(c, 1, (0.005, -0.002, -0.001)) + corner(c, -1, (0.005, -0.002, -0.001))
     if name == "jawForward": return translate_w(c, c.jaw, [0, 0, 0.008])
     if name in ("jawLeft", "jawRight"):
         s = L if name == "jawLeft" else R
         return translate_w(c, c.jaw, [0.010 * s, 0, 0])
     if name == "mouthClose":
-        return -(jaw_open(c, 20) - lips_open(c, 0.002, 0.004)) * lip_fall(c)[:, None] * (c.kind == "Head")
+        if c.kind == "Tongue":      # lips closed over an open jaw: the tongue goes back inside too
+            return -jaw_open(c, 20)
+        ease = corner(c, 1, (0.005, -0.002, -0.001)) + corner(c, -1, (0.005, -0.002, -0.001))   # undo jawOpen's corner ease too
+        return (-(jaw_open(c, 20) - lips_open(c, 0.004, 0.004)) * lip_fall(c)[:, None] - ease) * (c.kind == "Head")
     if name == "mouthFunnel":
         return pucker(c, 0.22, 0.010) + lips_open(c, 0.006, 0.009)
     if name == "mouthPucker":
@@ -455,7 +446,7 @@ def shape(c, name):
         return d
     if name.startswith("cheekSquint"):
         s = L if name.endswith("Left") else R
-        return region_lift(c, s) + lids(c, s, 0.0, 0.25, exact=True)
+        return region_lift(c, s) + lids(c, s, 0.0, 0.25)
     if name.startswith("noseSneer"):
         s = L if name.endswith("Left") else R
         d = zeros(c)
@@ -465,13 +456,20 @@ def shape(c, name):
             d += lips_open(c, 0.003, 0.0, sided=s)
         return d
     if name == "tongueOut":
-        d = lips_open(c, 0.003, 0.010)
+        # out between the parted lips: tip forward and up to the lip line, flattened to fit the opening
+        # wide enough at every weight (the tongue moves linearly with it); most of the lower-lip drop comes from the jaw
+        # so the chin and the lip tunnel move together (a big lip-only drop pushed the tunnel out through the chin)
+        d = jaw_open(c, 7) + lips_open(c, 0.010, 0.026)
         if c.kind == "Tongue":
             P = c.P
             z0 = P[:, 2].min(); z1 = P[:, 2].max()
             t = np.clip((P[:, 2] - z0) / (z1 - z0), 0, 1)
-            d[:, 2] = 0.045 * t ** 1.2 + 0.01
-            d[:, 1] = -0.006 * t + 0.02 * (1 - t) * 0 + 0.012
+            yc = 0.5 * (P[:, 1].min() + P[:, 1].max())
+            d = zeros(c)
+            d[:, 2] = 0.080 * t ** 1.5 + 0.005
+            target = MY + 0.002      # mid-opening (checked at every 0.1 of weight)
+            d[:, 1] = (target - yc) * t + (yc - P[:, 1]) * 0.75 * t
+            d[:, 0] = -P[:, 0] * 0.5 * np.clip(t * 1.4, 0, 1)      # narrower where it passes the lips
         return d
     # speech
     if name == "REST": return roll(c, -1) * 0.08 + roll(c, 1) * 0.05
@@ -488,15 +486,15 @@ def shape(c, name):
     if name == "W": return jaw_open(c, 1.5) + pucker(c, 0.42, 0.015) + lips_open(c, 0.0015, 0.002)
     # expressions
     if name == "happy":
-        return happy_mouth(c) + lids(c, L, 0.0, 0.18, exact=True) + lids(c, R, 0.0, 0.18, exact=True) + brows(c, L, 0.004, 0.003) + brows(c, R, 0.004, 0.003)
+        return happy_mouth(c) + lids(c, L, 0.0, 0.18) + lids(c, R, 0.0, 0.18) + brows(c, L, 0.004, 0.003) + brows(c, R, 0.004, 0.003)
     if name == "surprised":
-        return jaw_open(c, 13) + pucker(c, 0.2, 0.006) + lips_open(c, 0.006, 0.010) + brows(c, L, 0.014, 0.012) + brows(c, R, 0.014, 0.012) + eye_scale(c, L, 0.06) + eye_scale(c, R, 0.06)
+        return jaw_open(c, 13) + pucker(c, 0.2, 0.006) + lips_open(c, 0.006, 0.010) + brows(c, L, 0.014, 0.012) + brows(c, R, 0.014, 0.012)
     if name == "curious":
-        return brows(c, L, 0.006, 0.014) + brows(c, R, -0.004, -0.002) + translate_w(c, mouth_w(c, 0.07, 0.04) * (c.kind != "Teeth"), [0.008, 0, 0]) + pucker(c, 0.12, 0.004) + lids(c, R, 0.12, 0.2, exact=True) + eye_look(c, L, yaw=np.radians(6), pitch=np.radians(3)) + eye_look(c, R, yaw=np.radians(6), pitch=np.radians(3))
+        return brows(c, L, 0.006, 0.014) + brows(c, R, -0.004, -0.002) + translate_w(c, mouth_w(c, 0.07, 0.04) * (c.kind != "Teeth"), [0.008, 0, 0]) + pucker(c, 0.12, 0.004) + lids(c, R, 0.12, 0.2)
     if name == "sad":
-        return brows(c, L, 0.012, -0.004, -0.002) + brows(c, R, 0.012, -0.004, -0.002) + corner(c, L, (0.002, -0.012, -0.002)) + corner(c, R, (0.002, -0.012, -0.002)) + lids(c, L, 0.30, 0.0, exact=True) + lids(c, R, 0.30, 0.0, exact=True) + eye_look(c, L, pitch=-np.radians(4)) + eye_look(c, R, pitch=-np.radians(4))
+        return brows(c, L, 0.012, -0.004, -0.002) + brows(c, R, 0.012, -0.004, -0.002) + corner(c, L, (0.002, -0.012, -0.002)) + corner(c, R, (0.002, -0.012, -0.002)) + lids(c, L, 0.30, 0.0) + lids(c, R, 0.30, 0.0)
     if name == "blink":
-        return lids(c, L, 1, 1) + lids(c, R, 1, 1) + hide_highlights(c, L) + hide_highlights(c, R)
+        return lids(c, L, 1, 1) + lids(c, R, 1, 1)
     raise KeyError(name)
 
 
@@ -565,11 +563,41 @@ for nm in TARGETS:
     for name in ALL:
         d = shape(c, name)
         d = np.nan_to_num(np.asarray(d, float))
+        if c.kind == "Eyelids":     # the lash line stays 3.5 mm outside the eyeball (clear of the cornea bulge)
+            Qe = c.P + d
+            for sg_ in (1, -1):
+                e_ = eye_frame(sg_)
+                dv = Qe - e_["C"]; rr = np.linalg.norm(dv, axis=1)
+                ms = (c.P[:, 0] * sg_ > 0) & (rr < e_["R"] + 0.0035) & (attr(c.o, "islid", 0.0) < 0.5)
+                Qe[ms] = e_["C"] + dv[ms] / rr[ms, None] * (e_["R"] + 0.0035)
+            d = Qe - c.P
+        if c.kind in EYE_STACK and not name.startswith("eyeLook"):
+            d[:] = 0      # the eyeball never deforms in a face shape; only eyeLook* turns the stack rigidly
+        if c.kind == "Eyes":
+            d[:] = 0      # the white ball turned about its own centre is itself (same surface, same normals): no delta to ship
+        d[np.abs(d).max(1) < 2e-5] = 0
         kb = o.shape_key_add(name=name, from_mix=False)
         kb.data.foreach_set("co", g2b(c.P + d).astype(np.float32).ravel())
         stats.append((name, float(np.abs(d).max())))
+    if nm == "Eyelids":
+        for name, keys in INB.items():
+            LIDK[0] = 0.0; d0 = np.nan_to_num(np.asarray(shape(c, name), float))
+            for k in keys:
+                LIDK[0] = k; dk = np.nan_to_num(np.asarray(shape(c, name), float))
+                d = d0 * k + (dk - d0)
+                Qe = c.P + d
+                for sg_ in (1, -1):
+                    e_ = eye_frame(sg_)
+                    dv = Qe - e_["C"]; rr = np.linalg.norm(dv, axis=1)
+                    ms = (c.P[:, 0] * sg_ > 0) & (rr < e_["R"] + 0.0035) & (attr(c.o, "islid", 0.0) < 0.5)
+                    Qe[ms] = e_["C"] + dv[ms] / rr[ms, None] * (e_["R"] + 0.0035)
+                d = Qe - c.P
+                d[np.abs(d).max(1) < 2e-5] = 0
+                kb = o.shape_key_add(name="%s@%d" % (name, round(k * 100)), from_mix=False)
+                kb.data.foreach_set("co", g2b(c.P + d).astype(np.float32).ravel())
+            LIDK[0] = 1.0
     moving = sum(1 for s_ in stats if s_[1] > 1e-6)
     print("shapes", nm, len(ALL), "moving", moving, "max", round(max(s_[1] for s_ in stats), 4))
-json.dump({"arkit": ARKIT, "speech": SPEECH, "expressions": EXPR}, open(os.path.join(TMPD, "shapes.json"), "w"), indent=1)
+json.dump({"arkit": ARKIT, "speech": SPEECH, "expressions": EXPR, "inbetweens": {"mesh": "Eyelids", "keys": {k: [round(x * 100) for x in v] for k, v in INB.items()}}}, open(os.path.join(TMPD, "shapes.json"), "w"), indent=1)
 save(OUT)
 print("STAGE C OK", len(ALL))
