@@ -2,6 +2,9 @@
 
 # AvioWeave People
 
+<img src="icon.svg" width="72" height="72" alt="icon" align="right">
+
+
 AvioWeave People. Part of the AvioWeave family of browser-based flight simulator projects. AvioWeave is a collection
 of open-source libraries that connects physical flight simulator hardware to web browsers, enabling cross-platform
 cockpit integration without manufacturer-specific desktop software. AvioWeave People holds AvioWeave's own
