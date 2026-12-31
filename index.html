@@ -35,7 +35,7 @@
   <aside id="side">
     <h1><a href="https://avioweave.github.io/" title="AvioWeave: all the libraries" style="margin-right:.4em;text-decoration:none"><img src="brand/avioweave-icon-rounded.svg" alt="AvioWeave home" width="22" height="22" style="vertical-align:-0.2em;border:0"></a>AvioWeave People <small id="ver"></small></h1>
     <div class="btns" id="who">
-      <button data-who="alien">Alien</button><button data-who="pilot">Pilot</button><button data-who="worker">Worker</button><button data-who="random">Random</button>
+      <button data-who="alien">Alien</button><button data-who="pilot">Pilot</button><button data-who="worker">Worker</button><button data-who="random">Random</button><button data-who="crowd" title="A crowd of random people, walking, from the seed below">Crowd</button>
     </div>
     <div class="row seed"><label for="seed">Seed</label><input id="seed" type="text" spellcheck="false" autocomplete="off"><button id="seed-go" title="Make the person for this seed">Go</button><button id="rand">Randomize</button></div>
     <div class="row"><span>Detail</span><div class="btns" id="lods"></div><button id="copy-link" title="Copy a link to this person">Copy link</button></div>
@@ -47,6 +47,7 @@
       <div class="slider" title="Soft-tissue spring strength (1 = default). The sliders decide how soft each body is."><span>Jiggle strength</span><input type="range" id="h-jig-s" min="0" max="2" step="0.05" value="1" aria-label="Jiggle strength"><span id="h-jig-v">1.00</span></div>
       <div class="btns"><button id="compare" title="The same worker with a heavy, soft body and with a muscular one, both walking">Heavy vs Muscular, both walking</button></div>
       <p class="fun" id="compare-note" hidden>Same face and clothes, two bodies, both walking. The heavy belly wobbles; the muscular body stays firm (body_muscle firms the tissue, body_weight and body_belly soften it). The numbers top left are measured on each belly joint.</p>
+      <p class="fun" id="crowd-note" hidden>Every person here is <code>makeCrowd({ seed, count: 12 })</code>: a different body, skin tone, hair and outfit per seed, each already walking out of step with the others. Change the seed above and press Go for a new crowd.</p>
       <div class="btns tabs" id="htabs"><button data-htab="body" class="htab on">Body</button><button data-htab="face" class="htab">Face</button><button data-htab="clothing" class="htab">Clothing</button><button data-htab="colors" class="htab">Colors</button></div>
       <div id="hpanel">
         <div data-hpane="body">

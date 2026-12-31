@@ -16,7 +16,8 @@ characters: pilots, crew and passengers, free to drop into your own three.js gam
 > package name and the code may change with them.
 
 **Live demo:** https://avioweave.github.io/people/ (any browser with WebGL). Links to a person work too:
-`#alien`, `#pilot`, `#worker`, `#random=<seed>`, `#compare` (heavy vs muscular, both walking).
+`#alien`, `#pilot`, `#worker`, `#random=<seed>`, `#compare` (heavy vs muscular, both walking),
+`#crowd` / `#crowd=<seed>` (a live `makeCrowd()` of 12, each already walking out of step with the others).
 
 Plain JavaScript modules, no build step. [three.js](https://threejs.org/) is the only thing it needs (a peer
 dependency: you bring your own copy).

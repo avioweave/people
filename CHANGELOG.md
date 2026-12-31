@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.1 (2026-12-31): a live Crowd view in the demo
+
+- **Demo: Crowd button.** `makeCrowd()` has been a documented, tested API (and the `docs/images/crowd.png`
+  screenshot in the README) since 0.2.0, but the interactive demo at `/` never let a visitor see it run — the
+  flagship "crowds for three.js" line in the page's own meta description had nothing live behind it. Added a
+  `Crowd` entry next to Alien/Pilot/Worker/Random that calls the real public `makeCrowd({ seed, count: 12,
+  lod, bake: false, clip: 'walk' })` and adds its `root` to the scene: twelve distinct, independently rigged
+  people (body, skin tone, hair, outfit per seed), each already out of step in the walk cycle, all animating
+  live every frame via `crowd.update(dt)`.
+- Shareable as `#crowd` / `#crowd=<seed>`, same pattern as `#random=<seed>`; the seed field, Go/Randomize
+  buttons and the Animation/Jiggle controls all drive the crowd through the same `activeHumans()` list the
+  Heavy-vs-Muscular compare view already used, so no new per-feature UI was needed for those.
+- Entering Crowd for the first time drops Detail to Low if it was High: a dozen unbaked, independently skinned
+  people at High detail is ~300 draw calls, and Low is what `makeCrowd` is built for (the baked, `bake: true`
+  path used for static crowd screenshots stays a single draw call, as before).
+- Fixed a `crowd.stats is not a function` bug caught by a local render check before this shipped: `makeCrowd`
+  returns `stats` as a plain object, not a method.
+
 ## 0.3.0 (2026-12-29): rigged humans, clips, fat-scaled jiggle
 
 - **Skeleton:** every human (Pilot, Worker, random people) is rigged with VRM 1.0 humanoid bone names, the same naming

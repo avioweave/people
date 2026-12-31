@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   loadAcademyAlien, VERSION, ARKIT_52, SPEECH, EXPRESSIONS, DEFAULT_JIGGLE, CHARACTERS,
   loadHuman, randomLook, HUMAN_SLIDERS, HUMAN_PRESETS, WARDROBE, WARDROBE_SLOTS, HAIR_STYLES, BEARDS, SKIN_TONES, EYE_COLORS, HAIR_COLORS, toneAt,
-  COMPARE_LOOKS,
+  COMPARE_LOOKS, makeCrowd,
 } from '../src/index.js';
 
 const q = new URLSearchParams(location.search);
@@ -36,11 +36,12 @@ const HOMES = {
   alien: { pos: new THREE.Vector3(0.9, 0.85, 2.2), target: new THREE.Vector3(0, 0.5, 0) },
   human: { pos: new THREE.Vector3(1.55, 1.3, 4.4), target: new THREE.Vector3(0, 0.93, 0) },
   compare: { pos: new THREE.Vector3(1.9, 1.35, 5.0), target: new THREE.Vector3(0, 0.9, 0) },
+  crowd: { pos: new THREE.Vector3(0, 3.2, 7.4), target: new THREE.Vector3(0, 0.7, 0) },
 };
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.screenSpacePanning = true;
 const home = (k) => { camera.position.copy(HOMES[k].pos); controls.target.copy(HOMES[k].target); };
-canvas.addEventListener('dblclick', () => home(who === 'alien' ? 'alien' : who === 'compare' ? 'compare' : 'human'));
+canvas.addEventListener('dblclick', () => home(who === 'alien' ? 'alien' : who === 'compare' ? 'compare' : who === 'crowd' ? 'crowd' : 'human'));
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 function resize() {
   const r = canvas.parentElement.getBoundingClientRect();
@@ -69,11 +70,13 @@ function parseHash() {
   const h = decodeURIComponent(location.hash.slice(1));
   const m = h.match(/^(?:random|seed)=(.+)$/);
   if (m) return { who: 'random', seed: /^\d+$/.test(m[1]) ? +m[1] : m[1] };
+  const cm = h.match(/^crowd(?:=(.+))?$/);
+  if (cm) return { who: 'crowd', seed: cm[1] ? (/^\d+$/.test(cm[1]) ? +cm[1] : cm[1]) : undefined };
   if (['alien', 'pilot', 'worker', 'random', 'compare'].includes(h)) return { who: h };
   return { who: 'pilot' };
 }
 function writeHash() {
-  const h = who === 'random' ? `random=${encodeURIComponent(seed)}` : who;
+  const h = who === 'random' ? `random=${encodeURIComponent(seed)}` : who === 'crowd' ? `crowd${seed != null ? '=' + encodeURIComponent(seed) : ''}` : who;
   if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
 }
 
@@ -229,8 +232,8 @@ function buildHumanUi() {
   $('h-jig-s').oninput = () => { $('h-jig-v').textContent = (+$('h-jig-s').value).toFixed(2); for (const h of activeHumans()) h.setJiggle({ strength: +$('h-jig-s').value }); };
   $('compare').onclick = () => select(who === 'compare' ? 'worker' : 'compare');
 }
-/** The humans on screen now (one person, or the heavy and muscular pair). */
-function activeHumans() { return who === 'compare' ? (pair ? [pair.a, pair.b] : []) : (human ? [human] : []); }
+/** The humans on screen now (one person, the heavy and muscular pair, or every crowd member). */
+function activeHumans() { return who === 'compare' ? (pair ? [pair.a, pair.b] : []) : who === 'crowd' ? (crowd ? crowd.humans : []) : (human ? [human] : []); }
 /** Bring a human in line with the animation and jiggle controls. */
 function applyMotion(h) {
   const clip = $('h-clip').value || null;
@@ -329,6 +332,18 @@ function compareStatus(dt) {
 }
 compareStatus.n = 0;
 
+// ---------------------------------------------------------------- crowd (makeCrowd, live and rigged, not baked)
+let crowd = null;
+const crowdCache = {};
+async function showCrowd(s) {
+  const prev = crowd;
+  crowd = await (crowdCache[lod + ':' + s] ||= makeCrowd({ seed: s, count: 12, spacing: 1.15, lod, bake: false, clip: 'walk' })
+    .then((c) => { c.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return c; }));
+  if (prev && prev !== crowd) prev.root.removeFromParent();
+  scene.add(crowd.root); crowd.root.visible = true;
+  for (const h of crowd.humans) applyMotion(h);
+}
+
 // ---------------------------------------------------------------- switching characters
 const newSeed = () => Math.floor(Math.random() * 1e6);
 async function select(w, s) {
@@ -336,14 +351,15 @@ async function select(w, s) {
   for (const b of $('who').children) b.classList.toggle('on', b.dataset.who === w);
   $('human-ui').hidden = w === 'alien'; $('alien-ui').hidden = w !== 'alien';
   $('status').textContent = 'Loading…';
-  if (w === 'random') { seed = s ?? newSeed(); $('seed').value = seed; } else { seed = null; $('seed').value = ''; }
+  if (w === 'random' || w === 'crowd') { seed = s ?? seed ?? newSeed(); $('seed').value = seed; } else { seed = null; $('seed').value = ''; }
   writeHash();
-  const cmp = w === 'compare';
-  for (const id of ['htabs', 'hpanel']) $(id).hidden = cmp;
-  for (const id of ['h-reset', 'h-copy']) $(id).disabled = cmp;
-  $('compare-note').hidden = !cmp; $('compare').classList.toggle('on', cmp);
+  const cmp = w === 'compare', crd = w === 'crowd', hidePanel = cmp || crd;
+  for (const id of ['htabs', 'hpanel']) $(id).hidden = hidePanel;
+  for (const id of ['h-reset', 'h-copy']) $(id).disabled = hidePanel;
+  $('compare-note').hidden = !cmp; $('crowd-note').hidden = !crd; $('compare').classList.toggle('on', cmp);
   $('compare').textContent = cmp ? 'Back to one person' : 'Heavy vs Muscular, both walking';
   if (!cmp && pair) { pair.a.root.visible = pair.b.root.visible = false; }
+  if (!crd && crowd) crowd.root.visible = false;
   if (cmp) {
     if (human) human.root.visible = false;
     if (alien) { alien.root.visible = false; seat.visible = false; }
@@ -351,6 +367,21 @@ async function select(w, s) {
     if (was !== 'compare') $('h-clip').value = 'walk';
     await showCompare();
     if (was !== 'compare') home('compare');
+  } else if (w === 'crowd') {
+    if (human) human.root.visible = false;
+    if (alien) { alien.root.visible = false; seat.visible = false; }
+    if (pair) pair.a.root.visible = pair.b.root.visible = false;
+    buildHumanUi();
+    if (was !== 'crowd') {
+      $('h-clip').value = 'walk';
+      if (lod === 'high') {   // a dozen rigged, unbaked people at High detail is ~300 draw calls; Low is what makeCrowd is built for
+        lod = 'low';
+        for (const b of $('lods').children) b.classList.toggle('on', b.textContent === lod);
+        const u = new URL(location.href); u.searchParams.set('lod', lod); history.replaceState(null, '', u.href);
+      }
+    }
+    await showCrowd(seed);
+    if (was !== 'crowd') home('crowd');
   } else if (w === 'alien') {
     if (human) human.root.visible = false;
     await showAlien(); alien.root.visible = true;
@@ -366,6 +397,7 @@ async function select(w, s) {
 }
 function status() {
   if (who === 'compare') { $('status').textContent = `Heavy vs Muscular, ${lod} detail: measuring the belly bounce…`; return; }
+  if (who === 'crowd') { const s = crowd.stats; $('status').textContent = `Crowd of ${s.people}, seed ${seed}, ${lod} detail: ${s.triangles.toLocaleString('en-US')} triangles, ${s.drawCalls} draw calls`; return; }
   if (who === 'alien') { $('status').textContent = `${CHARACTERS['academy-alien'].name}: ${lod} detail, ${alien.meshes.length} meshes, ${Object.keys(alien.clips).length} animations`; return; }
   const s = human.stats();
   const name = who === 'random' ? `Random person, seed ${seed}` : HUMAN_PRESETS[who].name;
@@ -375,17 +407,17 @@ async function setLod(l) {
   lod = l;
   for (const b of $('lods').children) b.classList.toggle('on', b.textContent === l);
   const u = new URL(location.href); u.searchParams.set('lod', l); history.replaceState(null, '', u.href);
-  if (who === 'alien') { await showAlien(); alien.root.visible = true; } else if (who === 'compare') await showCompare(); else { await showHuman(); human.root.visible = true; }
+  if (who === 'alien') { await showAlien(); alien.root.visible = true; } else if (who === 'compare') await showCompare(); else if (who === 'crowd') await showCrowd(seed); else { await showHuman(); human.root.visible = true; }
   status();
 }
 for (const l of LODS) { const b = el('button', { textContent: l }); b.classList.toggle('on', l === lod); b.onclick = () => setLod(l); $('lods').appendChild(b); }
 for (const b of $('who').children) b.onclick = () => select(b.dataset.who);
-$('rand').onclick = () => select('random', newSeed());
-const goSeed = () => { const v = $('seed').value.trim(); if (v) select('random', /^\d+$/.test(v) ? +v : v); };
+$('rand').onclick = () => select(who === 'crowd' ? 'crowd' : 'random', newSeed());
+const goSeed = () => { const v = $('seed').value.trim(); if (v) select(who === 'crowd' ? 'crowd' : 'random', /^\d+$/.test(v) ? +v : v); };
 $('seed-go').onclick = goSeed;
 $('seed').onkeydown = (e) => { if (e.key === 'Enter') goSeed(); };
 $('copy-link').onclick = () => { navigator.clipboard?.writeText(location.href).catch(() => {}); $('status').textContent = 'Link copied: ' + location.href; };
-addEventListener('hashchange', () => { const h = parseHash(); if (h.who !== who || (h.who === 'random' && h.seed !== seed)) select(h.who, h.seed); });
+addEventListener('hashchange', () => { const h = parseHash(); if (h.who !== who || ((h.who === 'random' || h.who === 'crowd') && h.seed !== undefined && h.seed !== seed)) select(h.who, h.seed); });
 
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Timer();
@@ -401,6 +433,8 @@ function render(dt) {
   } else if (who === 'compare' && pair) {
     pair.a.update(dt); pair.b.update(dt);
     compareStatus(dt);
+  } else if (who === 'crowd' && crowd) {
+    crowd.update(dt);
   } else if (human) {
     if ($('h-look').checked) human.lookAt(camera.position);
     human.update(dt);
@@ -415,7 +449,7 @@ await select(start.who, start.seed).catch((e) => { $('status').textContent = 'Co
 loop();
 
 window.demo = {
-  get char() { return alien; }, get alien() { return alien; }, get human() { return human; }, get pair() { return pair; }, get who() { return who; }, get seed() { return seed; },
+  get char() { return alien; }, get alien() { return alien; }, get human() { return human; }, get pair() { return pair; }, get crowd() { return crowd; }, get who() { return who; }, get seed() { return seed; },
   scene, camera, controls, renderer, render, setClip, select, setLod, home, syncHumanUi,
   stop() { looping = false; }, start() { looping = true; clock.update(); loop(); }, ready: true,
 };
