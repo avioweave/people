@@ -371,3 +371,21 @@ Proof from the alien's 0.1.0 build: [walk then stop, antenna tip lag](docs/proof
 
 Alien base mesh by Astra 6.3; human base meshes by Astra (v3), improved in Claude Opus and Claude Fable passes; all
 provided by Lewis Moten. See [ASSETS.md](ASSETS.md) for sources and checksums. MIT license, © 2026 Lewis Moten.
+
+## Character-creation depth (roadmap, added 2026-12-31)
+
+One of the standing criticisms of AI-generated games Lewis wants this org to address is shallow
+character creation. For `people`, that means going beyond "pick a model" toward:
+
+- **Composable trait sliders/pickers** feeding the existing rig: body proportions, face shape,
+  skin/hair/eye color, hairstyle (see `wardrobe`), age stage (via `growth`'s lifecycle module —
+  child/teen/adult/senior visually distinct, not just a scale factor).
+- **Personality traits as data**, not just cosmetics — a small typed trait set (e.g. sociable,
+  cautious, routine-bound) that `minds`' NPC daily-schedule net and `dialogue`'s line-variation
+  system can both read, so the same trait set drives how an NPC looks, talks, and spends their
+  day instead of three disconnected systems.
+- **Save/export a character definition** as JSON (traits + wardrobe selections + name) so a
+  player-created or procedurally-rolled NPC is a portable data record, not baked geometry.
+
+Depends on `wardrobe` for clothing/hair depth and loosely coordinates with `minds` and `dialogue`
+on the shared trait vocabulary — see those repos' READMEs for their side of this.
